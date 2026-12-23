@@ -22,6 +22,7 @@ import {
   ArrowUpRight,
   RotateCcw,
 } from "lucide-react";
+import { signIn } from "@/lib/wallet-browser";
 import { skills } from "@/lib/skills";
 import { limit, shield } from "@/lib/shield";
 import { audit, extract, copy, logLocal } from "@/lib/browser";
@@ -41,7 +42,11 @@ export default function Home() {
   >();
   const [origin, setOrigin] = useState("");
   const [connected, connect] = useState(false);
-  const [config, configure] = useState<{ enabled: boolean; network: string }>();
+  const [config, configure] = useState<{
+    enabled: boolean;
+    receipts?: boolean;
+    network: string;
+  }>();
   const token = useRef("");
   const modal = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -66,6 +71,18 @@ export default function Home() {
       return () => clearTimeout(timer);
     }
   }, [note]);
+  useEffect(() => {
+    if (!connected || !token.current.startsWith("sp1.")) return;
+    const timer = setTimeout(
+      () => {
+        token.current = "";
+        connect(false);
+        setNote("Wallet session expired. Sign in again to verify your DID.");
+      },
+      15 * 60 * 1000,
+    );
+    return () => clearTimeout(timer);
+  }, [connected]);
   function edit(value: string) {
     if (value.length > limit) {
       setNote("Limit exceeded. Paste up to 100,000 characters.");
@@ -103,6 +120,26 @@ export default function Home() {
         : "Clipboard access blocked. Select the text to copy.",
     );
   }
+  async function walletLogin() {
+    if (waiting) return;
+    setWaiting(true);
+    setError("");
+    try {
+      token.current = await signIn();
+      connect(true);
+      setSecret("");
+      setReport(undefined);
+      modal.current?.close();
+    } catch (e) {
+      setError(
+        e instanceof Error && e.message === "WALLET"
+          ? "Open in a browser with an Ethereum wallet, or use an agent bearer."
+          : "T3 sign-in was cancelled or timed out. Verify the network and database setup.",
+      );
+    } finally {
+      setWaiting(false);
+    }
+  }
   async function verify() {
     if (/^(?:0x)?[a-f0-9]{64}$/i.test(secret.trim())) {
       setError("Use a short-lived OAuth bearer. Private keys are rejected.");
@@ -120,6 +157,7 @@ export default function Home() {
       });
       if (!r.ok || !(await r.json()).verified) throw Error();
       token.current = secret.trim();
+      setReport(undefined);
       connect(true);
       setSecret("");
       modal.current?.close();
@@ -142,7 +180,7 @@ export default function Home() {
       };
       let status = "";
       if (sample) status = "Sample only · Excluded from analytics";
-      else if (!connected)
+      else if (!connected || !config?.receipts)
         status = logLocal(body)
           ? "Local session · Recorded in this tab only"
           : "Local session · Storage unavailable";
@@ -504,7 +542,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
         )}
         <footer>
           <LockKeyhole />
-          {connected && !sample
+          {connected && config?.receipts && !sample
             ? "Auditing sends counts and skill to T3. Credits may apply."
             : "Your document stays in this browser."}{" "}
           Detection can miss sensitive text.
@@ -539,14 +577,23 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
         </div>
         <p>
           Local scans stay in this tab. Connecting verifies your DID through
-          Terminal 3. Each non-sample audit writes category counts and a random
-          receipt ID to a private tenant map. Public analytics includes counts
-          and rounded times.
+          Terminal 3.{" "}
+          {config?.receipts
+            ? "Each non-sample audit writes category counts and a random receipt ID to a private tenant map. Public analytics includes counts and rounded times."
+            : config?.enabled
+              ? "Identity verification only. This deployment does not yet issue tenant receipts. Audits stay in this tab."
+              : ""}
         </p>
         {connected ? (
           <button
             className="small"
             onClick={() => {
+              if (token.current.startsWith("sp1."))
+                void fetch("/api/session/wallet", {
+                  method: "DELETE",
+                  headers: { Authorization: "Bearer " + token.current },
+                  redirect: "error",
+                }).catch(() => {});
               connect(false);
               token.current = "";
               modal.current?.close();
@@ -556,30 +603,45 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
           </button>
         ) : config?.enabled ? (
           <>
-            <label>
-              Short-lived T3 OAuth bearer · {config.network}
-              <input
-                type="password"
-                autoComplete="off"
-                maxLength={8192}
-                value={secret}
-                disabled={waiting}
-                onChange={(e) => setSecret(e.target.value)}
-              />
-            </label>
-            <small>
-              Never enter a wallet key or tenant API key. This token goes to
-              this server and T3 for verification.
-            </small>
-            {sessionError && <p role="alert">{sessionError}</p>}
             <button
-              className="primary mt-4"
-              disabled={!secret.trim() || waiting}
-              onClick={verify}
+              className="primary"
+              disabled={waiting}
+              onClick={walletLogin}
             >
-              {waiting ? "Verifying…" : "Verify DID"}
-              <ArrowUpRight />
+              {waiting ? "Verifying…" : "Sign in with wallet"} <ArrowUpRight />
             </button>
+            <p>
+              Sign a T3 {config.network} login message. The server authenticates
+              with T3 once and keeps a 15-minute ShieldProof session. No
+              transfer or wallet approval is needed.
+            </p>
+            {sessionError && <p role="alert">{sessionError}</p>}
+            <details>
+              <summary>Agent access with OAuth</summary>
+              <label>
+                Short-lived T3 OAuth bearer · {config.network}
+                <input
+                  type="password"
+                  autoComplete="off"
+                  maxLength={8192}
+                  value={secret}
+                  disabled={waiting}
+                  onChange={(e) => setSecret(e.target.value)}
+                />
+              </label>
+              <small>
+                Never enter a wallet key or tenant API key. This token goes to
+                this server and T3 for verification.
+              </small>
+              <button
+                className="primary mt-4"
+                disabled={!secret.trim() || waiting}
+                onClick={verify}
+              >
+                {waiting ? "Verifying…" : "Verify DID"}
+                <ArrowUpRight />
+              </button>
+            </details>
           </>
         ) : (
           <small>

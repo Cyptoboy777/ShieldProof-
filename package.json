@@ -18,7 +18,10 @@
     "prebuild": "node scripts/bundle.mjs",
     "sync": "node --env-file=.env.local --import tsx scripts/sync.ts",
     "test:browser": "node tests/browser.mjs",
-    "bridge": "node --import tsx scripts/bridge.ts"
+    "bridge": "node --import tsx scripts/bridge.ts",
+    "doctor": "node --env-file=.env.local --import tsx scripts/doctor.ts",
+    "init:env": "node scripts/init-env.mjs",
+    "db:setup": "node --env-file=.env.local --import tsx scripts/schema.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",

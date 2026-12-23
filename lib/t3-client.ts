@@ -7,27 +7,36 @@ export function network() {
   return process.env.T3_NETWORK === "production" ? "production" : "testnet";
 }
 export function configured() {
+  return sessionsEnabled() && !!process.env.T3N_API_KEY;
+}
+export function sessionsEnabled() {
   return (
     process.env.T3_LIVE === "true" &&
     ["testnet", "production"].includes(process.env.T3_NETWORK || "") &&
     !!process.env.DATABASE_URL &&
-    !!process.env.T3N_API_KEY &&
     (process.env.DID_PEPPER?.length ?? 0) >= 32
   );
 }
 export const mapTail = (id: SkillId) =>
   ["spresume", "spcontract", "spsecret"][ids.indexOf(id)];
 export async function verifyCaller(header: string | null) {
-  if (!configured()) throw Error("Disabled");
+  if (!sessionsEnabled()) throw Error("Disabled");
   const bearer = header?.match(/^Bearer ([A-Za-z0-9._~+/=-]{12,8192})$/)?.[1];
   if (!bearer || /^(?:0x)?[a-f0-9]{64}$/i.test(bearer))
     throw Error("OAuth required");
+  if (/^sp1\.[\w-]{43}$/.test(bearer)) {
+    const { lookup } = await import("./wallet-session");
+    return lookup(bearer, network());
+  }
   const { discoverWhoami, NODE_URLS } = await import("@terminal3/t3n-sdk");
   const { did } = await discoverWhoami({
     baseUrl: NODE_URLS[network()],
     bearer,
     timeoutMs: 8000,
   });
+  return pseudonym(did);
+}
+export function pseudonym(did: string) {
   if (!/^did:t3n:[a-zA-Z0-9:._-]+$/.test(did)) throw Error("No verified DID");
   return createHmac("sha256", process.env.DID_PEPPER!)
     .update(network() + "|" + did)

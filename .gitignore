@@ -11,3 +11,6 @@ public/shieldproof.mjs
 public/shieldproof-browser.mjs
 public/pdf-cmaps/
 public/pdf-fonts/
+.neon
+.neon/
+*.log

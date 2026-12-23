@@ -263,3 +263,58 @@ test("On-device prompt receives only trusted findings, including for prompt-like
     Reflect.deleteProperty(globalThis, "window");
   }
 });
+test("Wallet messages bind the origin, nonce, account and signature", async () => {
+  const { signInMessage, proof } = await import("../lib/wallet-session");
+  const { Wallet } = await import("ethers");
+  const signer = Wallet.createRandom();
+  const nonce = Buffer.alloc(32, 1).toString("base64");
+  const message = signInMessage(
+    signer.address,
+    "https://test.example",
+    1,
+    nonce,
+  );
+  assert.ok(message.includes("URI: https://test.example"));
+  const signature = await signer.signMessage(message);
+  const response = JSON.parse(
+    new TextDecoder().decode(proof(signer.address, message, signature)),
+  );
+  assert.equal(response.host_to_guest, "EthSign");
+  assert.equal(Buffer.from(response.signature, "base64").length, 65);
+  assert.throws(() => proof(signer.address, message + "x", signature));
+  assert.throws(() =>
+    signInMessage(signer.address, "https://test.example", 1, "bad"),
+  );
+  assert.throws(() =>
+    signInMessage(signer.address, "http://test.example", 1, nonce),
+  );
+});
+test("Wallet route fails closed on missing config or cross-origin calls", async () => {
+  const route = await import("../app/api/session/wallet/route");
+  const r = await route.POST(
+    new Request("https://test.example/api/session/wallet", {
+      method: "POST",
+      headers: { host: "test.example", origin: "https://other.example" },
+    }),
+  );
+  assert.equal(r.status, 403);
+});
+test("DID verification can be enabled independently of receipts", async () => {
+  const { configured, sessionsEnabled } = await import("../lib/t3-client");
+  const previous = { ...process.env };
+  try {
+    Object.assign(process.env, {
+      T3_LIVE: "true",
+      T3_NETWORK: "testnet",
+      DATABASE_URL: "fixture",
+      DID_PEPPER: "z".repeat(32),
+      T3N_API_KEY: "",
+    });
+    assert.equal(sessionsEnabled(), true);
+    assert.equal(configured(), false);
+    process.env.T3_NETWORK = "unsupported";
+    assert.equal(sessionsEnabled(), false);
+  } finally {
+    process.env = previous;
+  }
+});

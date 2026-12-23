@@ -27,11 +27,12 @@ Each contact or address match subtracts 5 score points, each secret 25 and other
 
 ## Enable verified receipts
 
-1. Follow the [T3 ADK quickstart](https://docs.terminal3.io/developers/adk/get-started/quickstart). Obtain a funded, dedicated tenant and confirm how your issuer provides short-lived OAuth bearers accepted by T3 discovery. Use a separate tenant and database per network. This release connects existing T3 users. It does not issue wallets, OAuth tokens or new user DIDs.
-2. Create a Neon Postgres database. Execute `schema.sql` once using its SQL editor. Copy `.env.example` to `.env.local`. Fill in `DATABASE_URL`, `T3_NETWORK=testnet`, `T3N_API_KEY` and `DID_PEPPER`. Generate the pepper once with `node -p "crypto.randomBytes(32).toString('hex')"`. Keep it stable. Set `T3_LIVE=true`. Never expose these server secrets in client variables, chat, screenshots or source control.
-3. Run `npm run provision` once for a new tenant. This creates the three [private maps](https://docs.terminal3.io/developers/adk/tips/create-kv-maps). T3 operations can cost credits. If a map already exists, verify access and finish creating only missing maps. Restart Next.
-4. Choose **Local session** and enter a short-lived T3 OAuth bearer. Never paste a signing key or the tenant key. The bearer stays in page memory and is relayed to T3 via the server for verification. `discoverWhoami` resolves the caller. The server HMACs the DID. A different, server-held tenant key performs the attested handshake and writes the receipt. The tenant pays for storage. This is not per-user delegated billing.
-5. Run one consenting trial, inspect the private map, then run `npm run sync`. Compare [T3 usage](https://docs.terminal3.io/t3n/how-t3n-works/tokens) with `/analytics` before publishing numbers. No live tenant is included. Configure ingress abuse limits and disable body, authorization and session-replay logging before opening access.
+1. After `npm ci`, run `npm run init:env` once. This creates an ignored `.env.local` with a random `DID_PEPPER`. Preserve that value across deployments. Keep secrets out of chat, screenshots, source control and browser variables.
+2. Open [Neon](https://console.neon.tech/), choose your dedicated project, then **Connect**. Set `DATABASE_URL` to the pooled string. After claiming a temporary project, get the new password and connection string. Run `npm run db:setup` or execute `schema.sql` in the Neon SQL editor. Keep testnet and production databases separate.
+3. Set `T3_LIVE=true` and `T3_NETWORK=testnet`. Restart the app. Without a tenant key, wallet verification works and all audits stay local. The public dashboard counts completed receipts only.
+4. Use **Local session → Sign in with wallet**. Verify the domain and sign the login message within the timeout. The server uses the T3 SDK to authenticate a user in an attested session, takes the DID from T3, hashes it with a server-side pepper and issues a random 15-minute app session. No wallet transfer is required. The approval establishes a T3 session on the server, so use a trusted deployment. The wallet address is used for sign-in. Neon briefly relays the one-time signature between serverless requests. The challenge expires after 60 seconds. Expired rows are cleaned up on the next login. Disconnect revokes the app session. Agents may instead supply a short-lived OAuth bearer accepted by `discoverWhoami`. Never enter the tenant key in the UI.
+5. For metered receipts, [claim your T3 developer key](https://www.terminal3.io/claim-page) with a work email and follow the [ADK quickstart](https://docs.terminal3.io/developers/adk/get-started/quickstart). Confirm access to a funded, dedicated tenant. Set `T3N_API_KEY` in `.env.local`. Run `npm run provision` to create missing [private maps](https://docs.terminal3.io/developers/adk/tips/create-kv-maps), check existing maps are dedicated and private, then run `npm run doctor`. The tenant pays for storage. This is separate from the caller's wallet sign-in.
+6. In Vercel, set the same five values under **Settings → Environment Variables → Production** and redeploy. Check `/api/session` for `enabled` and `receipts`. These flags show configuration only. Run one authorized non-sample audit, inspect the map and run `npm run sync`. Compare the [T3 ledger](https://docs.terminal3.io/t3n/how-t3n-works/tokens) with `/analytics`. Configure ingress abuse limits and disable request body, authorization and replay logging before public use. Verify with the grant organizer whether tenant-paid receipts count toward its per-DID criteria.
 
 **Evidence.** Public totals update every 15 seconds. Each completed non-sample app receipt counts once, even if a document is rescanned. DIDs count distinct verified credentials’ identities. Client-reported counts are not proof of document contents. Postgres uses a unique request ID and limits attempts to 20 per DID and 500 globally over 24 hours. Inspect uncertain writes before retrying. No automatic billing retries. Only outgoing `kv_bytes` charges matched to the three dedicated maps are counted, deduplicated by ledger sequence and divided by 1,000,000. Other fees are excluded. A write can show zero if charges have not posted or cannot be attributed. Automatic sync reads the latest 200 charges. Manual sync reads up to 10,000. Historical charges in reused maps would distort results.
 
@@ -66,17 +67,19 @@ ShieldProof/
     layout.tsx  page.tsx  header.tsx  globals.css  icon.svg
     analytics/page.tsx
     api/analytics/route.ts
-    api/session/route.ts
+    api/session/route.ts  api/session/wallet/route.ts
     api/plugin/redact/route.ts
   lib/
+    wallet-session.ts  wallet-browser.ts
     shield.ts  t3-client.ts  browser.ts  protocol.ts  plugin.ts  db.ts  http.ts
     skills/
       index.ts  types.ts  resume-shield.ts  contract-guard.ts  dev-secret-blocker.ts
   scripts/
+    init-env.mjs  schema.ts  doctor.ts
     pdf-worker.mjs  bundle.mjs  plugin.ts  bridge.ts  provision.ts  sync.ts
   tests/
     core.test.ts  browser.mjs
-  .env.example  .gitignore  README.md  schema.sql
+  .env.example  .gitignore  LICENSE  README.md  schema.sql
   next-env.d.ts  next.config.mjs  postcss.config.mjs  tsconfig.json
   package.json  package-lock.json
 ```
