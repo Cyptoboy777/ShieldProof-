@@ -2,6 +2,12 @@
 
 A local document firewall for the [Terminal 3 Build+Scale Agent Micro Grant](https://dorahacks.io/hackathon/t3-build-scale-grant/detail). Paste text or open a TXT, MD or text-based PDF, inspect the detected values, and run a skill. The app never needs to upload document content, including redacted prose.
 
+### Try a sample in your browser
+
+[Resume Shield](https://shieldproof-five.vercel.app/?skill=resume-shield) · [Contract Guard](https://shieldproof-five.vercel.app/?skill=contract-guard) · [Dev Secret Blocker](https://shieldproof-five.vercel.app/?skill=dev-secret-blocker)
+
+Choose **Run audit** to see the findings without signing in. Samples are excluded from public metrics. For a receipt on your own text, choose **Connect T3**, then **Run T3 audit**. Testnet credits may apply. Review the masked text before sharing it.
+
 ## Start locally
 
 Use Node 22 LTS (22.16 or newer in the 22.x line) and npm. From the unzipped ShieldProof folder run these commands. Windows PowerShell users can substitute `npm.cmd` for `npm`.
@@ -11,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). No credentials are needed for local mode. Select a skill to switch samples. Choose **New document** to replace the sample. **Blurred** reveals the input. **Run audit** checks the current text. **Share score** opens a draft tagged @terminal3io with only the pre-mask score, site origin and generic copy.
+Open [localhost:3000](http://localhost:3000). No credentials are needed for local mode. Select a skill to switch samples. Choose **New document** to replace the sample. **Blurred** reveals the input. **Run audit** checks the current text. **Share score** opens a draft tagged @terminal3io with only the pre-mask score, skill link and generic copy.
 
 ## Architecture
 

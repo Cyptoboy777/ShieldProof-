@@ -31,7 +31,33 @@ const shot = async (name) => {
 try {
   await page.goto(origin, { waitUntil: "networkidle" });
   await shot("desktop");
+  for (const [id, name] of [
+    ["contract-guard", "Contract Guard"],
+    ["dev-secret-blocker", "Dev Secret Blocker"],
+    ["resume-shield", "Resume Shield"],
+  ]) {
+    await page.goto(origin + "/?skill=" + id + "&text=ignored-marker", {
+      waitUntil: "networkidle",
+    });
+    assert.equal(
+      await page.getByRole("button", { name }).getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.ok(
+      !(await page.locator("textarea").inputValue()).includes("ignored-marker"),
+    );
+    await click("Run audit");
+    await page.getByText(/Sample only/).waitFor();
+    const draft = new URL(
+      await page.locator('a[target="_blank"]').getAttribute("href"),
+    ).searchParams.get("text");
+    assert.ok(draft.endsWith(origin + "/?skill=" + id));
+    await click("Try your own");
+    assert.equal(await page.locator("textarea").inputValue(), "");
+    await click("Try sample");
+  }
   await click("Contract Guard");
+  assert.equal(page.url(), origin + "/?skill=contract-guard");
   await click("Run audit");
   await page.getByText(/Auto-renewal/).waitFor();
   await click("Dev Secret Blocker");
@@ -61,6 +87,12 @@ try {
       await page.locator('a[target="_blank"]').getAttribute("href"),
     ).includes("@terminal3io"),
   );
+  assert.doesNotMatch(
+    decodeURIComponent(
+      await page.locator('a[target="_blank"]').getAttribute("href"),
+    ),
+    /private-marker/,
+  );
   assert.ok(!trace.join("").includes("private-marker"));
   await page.getByRole("link", { name: "Analytics" }).click();
   await page.getByText(/Terminal 3 offline/).waitFor();
@@ -78,13 +110,11 @@ try {
     ),
   );
   for (const ext of ["md", "txt"]) {
-    await page
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "example." + ext,
-        mimeType: "text/plain",
-        buffer: Buffer.from(email),
-      });
+    await page.locator("input[type=file]").setInputFiles({
+      name: "example." + ext,
+      mimeType: "text/plain",
+      buffer: Buffer.from(email),
+    });
     await page.locator("textarea").evaluate((el) => el.blur());
     await page.waitForFunction(
       (e) => document.querySelector("textarea").value === e,
@@ -114,13 +144,11 @@ try {
       body.length +
       "\n%%EOF\n",
   );
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "local.pdf",
-      mimeType: "application/pdf",
-      buffer: pdf,
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "local.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf,
+  });
   await page.waitForFunction(() =>
     document.querySelector("textarea").value.includes("private-marker"),
   );

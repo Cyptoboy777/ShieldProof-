@@ -60,6 +60,12 @@ export default function Home() {
   const ready = !!text.trim();
   useEffect(() => {
     setOrigin(location.origin);
+    const id = new URLSearchParams(location.search).get("skill");
+    const index = skills.findIndex((s) => s.id === id);
+    if (index > 0) {
+      select(index);
+      setText(skills[index].sample);
+    }
     fetch("/api/session", { cache: "no-store" })
       .then((r) => r.json())
       .then(configure)
@@ -231,24 +237,27 @@ export default function Home() {
   }
   const curl = `curl -fsSL "${origin}/api/plugin/redact?client=node" -o shieldproof.mjs
 node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
+  const skillLink = origin + "/?skill=" + skill.id;
+  const metered = connected && config?.receipts && !sample;
+  function openSession() {
+    setError("");
+    modal.current?.showModal();
+  }
   const share =
     "https://twitter.com/intent/tweet?text=" +
     encodeURIComponent(
-      `My ${sample ? "sample " : ""}privacy score before masking was ${scan.score}/100. I checked my document locally with ShieldProof. @terminal3io #BuildAndScale ${origin}`,
+      `My ${sample ? "sample " : ""}privacy score before masking was ${scan.score}/100. Try ShieldProof’s ${skill.name} in your browser. @terminal3io #BuildAndScale ${skillLink}`,
     );
   return (
     <>
       <Header>
-        <button
-          className="session"
-          disabled={!!busy}
-          onClick={() => {
-            setError("");
-            modal.current?.showModal();
-          }}
-        >
+        <button className="session" disabled={!!busy} onClick={openSession}>
           <span className="dot" />
-          {connected ? "T3 verified" : "Local session"}
+          {connected
+            ? "T3 verified"
+            : config?.enabled && config.receipts
+              ? "Connect T3"
+              : "Local session"}
           <ChevronDown />
         </button>
       </Header>
@@ -311,6 +320,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                 onClick={() => {
                   if (i === selected) return;
                   select(i);
+                  history.replaceState(null, "", "/?skill=" + s.id);
                   if (sample) edit(s.sample);
                   setReport(undefined);
                 }}
@@ -516,7 +526,12 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             onClick={run}
           >
             {report ? <Check /> : <Sparkles />}
-            {busy || (report ? "Audit complete" : "Run audit")}
+            {busy ||
+              (report
+                ? "Audit complete"
+                : metered
+                  ? "Run T3 audit"
+                  : "Run audit")}
           </button>
         </div>
         {report && (
@@ -544,6 +559,36 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             </ul>
             {report.extra && <p className="advice">{report.extra}</p>}
             <small>{report.status}</small>
+            <div className="flex flex-wrap gap-4 mt-4 items-center">
+              {sample ? (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    clear();
+                    input.current?.scrollIntoView({ block: "center" });
+                  }}
+                >
+                  Try your own {["résumé", "contract", "code"][selected]}{" "}
+                  <ArrowUpRight />
+                </button>
+              ) : !connected && config?.enabled && config.receipts ? (
+                <button className="primary" onClick={openSession}>
+                  Connect for a T3 receipt <ArrowUpRight />
+                </button>
+              ) : null}
+              <button
+                className="link"
+                onClick={() =>
+                  copyValue(
+                    skillLink,
+                    "Sample link copied · No document included",
+                  )
+                }
+              >
+                <Copy />
+                Copy sample link
+              </button>
+            </div>
           </section>
         )}
         <footer>
@@ -585,7 +630,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
           Local scans stay in this tab. Connecting verifies your DID through
           Terminal 3.{" "}
           {config?.receipts
-            ? "Connected audits share counts, skill and receipt ID. The document stays on this device."
+            ? "Choose Run T3 audit to send counts, skill and receipt ID. Credits may apply. Your document stays on this device."
             : config?.enabled
               ? "Identity verification only. This deployment does not yet issue tenant receipts. Audits stay in this tab."
               : ""}
