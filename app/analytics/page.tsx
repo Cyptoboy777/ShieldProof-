@@ -125,7 +125,23 @@ export default function Analytics() {
               {
                 updated: "New charges saved",
                 current: "Matched charges already synced",
-                empty: "No matching storage charges found",
+                empty: data.ledgerSync.reason
+                  ? {
+                      no_activity: "No usage entries returned by T3",
+                      no_charges: "T3 returned usage but no charges",
+                      no_outbound: "No outgoing charges in T3 usage",
+                      zero_fee: "T3 recorded zero cost for matching storage",
+                      invalid_units:
+                        "Storage amount or sequence needs verification",
+                      different_map:
+                        "Storage charges did not match the dedicated maps",
+                      map_invocation:
+                        "Map calls found without itemized storage charges",
+                      invocation:
+                        "Contract charges found without itemized storage charges",
+                      other_fees: "No itemized storage fees in T3 charges",
+                    }[data.ledgerSync.reason]
+                  : "No matching storage charges found",
                 failed: "Sync failed, automatic retry scheduled",
               }[data.ledgerSync.state]
             }

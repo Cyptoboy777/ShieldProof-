@@ -88,23 +88,67 @@ export function matchCharges(
   });
 }
 type Connection = Awaited<ReturnType<typeof connectTenant>>;
-export async function ledger({ client, tenant }: Connection, pages = 1) {
+// Expose only a fixed explanation. Never publish the raw tenant feed.
+export function explainEmpty(
+  entries: UsageEntry[],
+  names: Map<string, SkillId>,
+) {
+  if (!entries.length) return "no_activity";
+  const charges = entries.filter((e) => e.kind === "charge");
+  if (!charges.length) return "no_charges";
+  const outgoing = charges.filter((e) => e.direction === "out");
+  if (!outgoing.length) return "no_outbound";
+  const storage = outgoing.filter((e) => e.reason?.kind === "kv_bytes");
+  const owned = storage.filter(
+    (e) => e.reason?.kind === "kv_bytes" && names.has(e.reason.map),
+  );
+  if (owned.length)
+    return owned.every((e) => e.amount === 0) ? "zero_fee" : "invalid_units";
+  if (storage.length) return "different_map";
+  if (
+    outgoing.some(
+      (e) =>
+        e.reason?.kind === "invocation" &&
+        e.reason.function === "map-entry-set",
+    )
+  )
+    return "map_invocation";
+  if (outgoing.some((e) => e.reason?.kind === "invocation"))
+    return "invocation";
+  return "other_fees";
+}
+
+export async function inspectLedger({ client, tenant }: Connection, pages = 1) {
   const names = new Map(
     ids.map((id) => [tenant.canonicalName(mapTail(id)), id]),
   );
   let afterSeq: number | undefined;
-  const charges = [];
+  const entries: UsageEntry[] = [];
   for (let page = 0; page < pages; page++) {
     const result = await client.getUsage({
       kinds: ["charge"],
       limit: 200,
       after_seq: afterSeq,
     });
-    charges.push(...matchCharges(result.entries, names));
+    entries.push(...result.entries);
     if (result.next_cursor == null) break;
     afterSeq = result.next_cursor;
   }
-  return charges;
+  // Cross-check the unfiltered usage feed if the filtered endpoint
+  // returned nothing. Apply exactly the same attribution rules locally.
+  if (!entries.length) {
+    const recent = await client.getUsage({ limit: 200 });
+    entries.push(...recent.entries);
+  }
+  const rows = matchCharges(entries, names);
+  return {
+    rows,
+    reason: rows.length ? undefined : explainEmpty(entries, names),
+  } as const;
+}
+
+export async function ledger(conn: Connection, pages = 1) {
+  return (await inspectLedger(conn, pages)).rows;
 }
 export async function seal(conn: Connection, s: Summary) {
   // No text, browser tokens, DID, or reversible mapping ever enters the map.

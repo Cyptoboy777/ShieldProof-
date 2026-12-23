@@ -15,6 +15,7 @@ export type Summary = z.infer<typeof summary>;
 export type EventRow = { skill: SkillId; at: string; total: number };
 export type Stats = {
   ledgerSync?: {
+    reason?: ReturnType<typeof import("./t3-client").explainEmpty>;
     at: string;
     state: "updated" | "current" | "empty" | "failed";
   };

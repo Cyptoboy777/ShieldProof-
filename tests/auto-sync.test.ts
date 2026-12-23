@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
 import { autoSync, claimSlot, createSlot } from "../lib/auto-sync";
-import { ledger } from "../lib/t3-client";
+import { inspectLedger, explainEmpty } from "../lib/t3-client";
 
 test("concurrent polls, delayed storage charges and repeated pages", async () => {
   const db = new PGlite();
@@ -37,7 +37,10 @@ test("concurrent polls, delayed storage charges and repeated pages", async () =>
           },
         },
       };
-      return ledger(connection as unknown as Parameters<typeof ledger>[0], 5);
+      return inspectLedger(
+        connection as unknown as Parameters<typeof inspectLedger>[0],
+        5,
+      );
     };
     const poll = () =>
       autoSync(claim, read, async (rows) => {
@@ -87,4 +90,50 @@ test("a ledger outage does not write charges or reject the background task", asy
   );
   assert.equal(result?.state, "failed");
   assert.equal(wrote, false);
+});
+
+test("empty results distinguish a mint, a free write, and unrelated fees", () => {
+  const entry = {
+    seq_no: 1,
+    timestamp_ms: 2,
+    amount: 1,
+    kind: "charge" as const,
+    direction: "out" as const,
+    reason: { kind: "kv_bytes" as const, map: "own" },
+  };
+  const names = new Map([["own", "resume-shield" as const]]);
+  assert.equal(explainEmpty([], names), "no_activity");
+  assert.equal(
+    explainEmpty(
+      [{ ...entry, kind: "mint", direction: "in", reason: null }],
+      names,
+    ),
+    "no_charges",
+  );
+  assert.equal(explainEmpty([{ ...entry, amount: 0 }], names), "zero_fee");
+  assert.equal(explainEmpty([entry], new Map()), "different_map");
+  assert.equal(
+    explainEmpty([{ ...entry, amount: -10 }], names),
+    "invalid_units",
+  );
+  assert.equal(
+    explainEmpty(
+      [
+        {
+          ...entry,
+          reason: {
+            kind: "invocation",
+            script_name: "sys",
+            function: "map-entry-set",
+            fuel_consumed: 0,
+            fuel_tokens: 1,
+            host_call_count: 1,
+            host_call_tokens: 0,
+          },
+        },
+      ],
+      names,
+    ),
+    "map_invocation",
+  );
 });

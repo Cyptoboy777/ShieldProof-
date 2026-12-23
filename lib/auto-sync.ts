@@ -1,5 +1,5 @@
 import { neon } from "@neondatabase/serverless";
-import { connectTenant, ledger } from "./t3-client";
+import { connectTenant, inspectLedger } from "./t3-client";
 import type { Stats } from "./protocol";
 import { saveCharges } from "./db";
 
@@ -13,7 +13,9 @@ export const createSlot = `create table if not exists sp_sync (
 export const claimSlot = `insert into sp_sync as s (singleton, next_run)
   values (true, now() + interval '5 minutes')
   on conflict (singleton) do update set next_run = excluded.next_run, result = null
-  where s.next_run <= now() returning singleton`;
+  where s.next_run <= now()
+    or (s.result->>'state' = 'empty' and not (s.result ? 'reason'))
+  returning singleton`;
 
 async function claim() {
   const sql = neon(process.env.DATABASE_URL!);
@@ -46,19 +48,20 @@ export async function refreshLedger() {
 
 export async function autoSync(
   acquire = claim,
-  read = async () => ledger(await connectTenant(), 5),
+  read = async () => inspectLedger(await connectTenant(), 5),
   save = saveCharges,
 ): Promise<Result | undefined> {
   let stage = "claim";
   try {
     if (!(await acquire())) return;
     stage = "read";
-    const rows = await read();
+    const { rows, reason } = await read();
     stage = "save";
     const inserted = await save(rows);
     console.info("T3 ledger sync", { matched: rows.length, inserted });
     return {
       at: new Date().toISOString(),
+      reason,
       state: inserted ? "updated" : rows.length ? "current" : "empty",
     };
   } catch {
