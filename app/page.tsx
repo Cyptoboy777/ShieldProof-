@@ -26,7 +26,8 @@ import { signIn } from "@/lib/wallet-browser";
 import { skills } from "@/lib/skills";
 import { limit, shield } from "@/lib/shield";
 import { audit, extract, copy, logLocal } from "@/lib/browser";
-import { Header, Seal } from "./header";
+import { Header } from "./header";
+import { LiveDemo, Marquee } from "./fx";
 const icons = [FileUser, FileSignature, Terminal];
 const examples = skills.map((s) => s.sample);
 export default function Home() {
@@ -270,11 +271,13 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             </div>
             <h1>
               Document firewall<span>.</span>
+              <span className="shine">Check before you paste.</span>
             </h1>
             <p>Hide sensitive details before sharing with AI.</p>
           </div>
-          <Seal />
+          <LiveDemo />
         </div>
+        <Marquee />
         <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="label">Agent skill</h2>
           <button

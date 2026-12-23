@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./globals.css";
+import "./motion.css";
+import { Backdrop } from "./fx";
 export const metadata: Metadata = {
   metadataBase: new URL("https://shieldproof-five.vercel.app"),
   title: "ShieldProof • Mask sensitive details before sharing with AI",
@@ -25,7 +27,10 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <Backdrop />
+        {children}
+      </body>
     </html>
   );
 }
