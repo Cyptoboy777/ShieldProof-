@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.env*
+!.env.example
+public/pdf.worker.min.mjs
+*.tsbuildinfo
+test-results/
+.vercel/
+playwright-report/
+public/shieldproof.mjs
+public/shieldproof-browser.mjs
+public/pdf-cmaps/
+public/pdf-fonts/

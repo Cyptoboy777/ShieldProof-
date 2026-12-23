@@ -1,0 +1,593 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  FileUser,
+  FileSignature,
+  Terminal,
+  Eye,
+  EyeOff,
+  Upload,
+  Copy,
+  ChevronDown,
+  ArrowRight,
+  ShieldCheck,
+  LockKeyhole,
+  Trash2,
+  FileText,
+  Plug,
+  Check,
+  ScanLine,
+  Sparkles,
+  X,
+  ArrowUpRight,
+  RotateCcw,
+} from "lucide-react";
+import { skills } from "@/lib/skills";
+import { limit, shield } from "@/lib/shield";
+import { audit, extract, copy, logLocal } from "@/lib/browser";
+import { Header, Seal } from "./header";
+const icons = [FileUser, FileSignature, Terminal];
+const examples = skills.map((s) => s.sample);
+export default function Home() {
+  const [selected, select] = useState(0);
+  const skill = skills[selected];
+  const [text, setText] = useState(skill.sample);
+  const sample = examples.includes(text);
+  const [blur, setBlur] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [note, setNote] = useState("");
+  const [report, setReport] = useState<
+    Awaited<ReturnType<typeof audit>> & { status: string }
+  >();
+  const [origin, setOrigin] = useState("");
+  const [connected, connect] = useState(false);
+  const [config, configure] = useState<{ enabled: boolean; network: string }>();
+  const token = useRef("");
+  const modal = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const upload = useRef<HTMLInputElement>(null);
+  const result = useRef<HTMLDivElement>(null);
+  const [sessionError, setError] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const [secret, setSecret] = useState("");
+  const [api, showApi] = useState(false);
+  const scan = useMemo(() => shield(text), [text]);
+  const ready = !!text.trim();
+  useEffect(() => {
+    setOrigin(location.origin);
+    fetch("/api/session", { cache: "no-store" })
+      .then((r) => r.json())
+      .then(configure)
+      .catch(() => configure({ enabled: false, network: "" }));
+  }, []);
+  useEffect(() => {
+    if (note) {
+      const timer = setTimeout(() => setNote(""), 4200);
+      return () => clearTimeout(timer);
+    }
+  }, [note]);
+  function edit(value: string) {
+    if (value.length > limit) {
+      setNote("Limit exceeded. Paste up to 100,000 characters.");
+      return;
+    }
+    setText(value);
+    setReport(undefined);
+    setNote("");
+  }
+  function clear() {
+    edit("");
+    setBlur(true);
+    input.current?.focus();
+  }
+  async function openFile(file?: File) {
+    if (!file) return;
+    setBusy("Reading locally…");
+    try {
+      edit(await extract(file));
+      setBlur(true);
+    } catch (e) {
+      setNote(
+        e instanceof Error && /^(Choose|No text|The document)/.test(e.message)
+          ? e.message
+          : "Could not read this file. Try an unlocked text PDF.",
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+  async function copyValue(value: string, label: string) {
+    setNote(
+      (await copy(value))
+        ? label
+        : "Clipboard access blocked. Select the text to copy.",
+    );
+  }
+  async function verify() {
+    if (/^(?:0x)?[a-f0-9]{64}$/i.test(secret.trim())) {
+      setError("Use a short-lived OAuth bearer. Private keys are rejected.");
+      setSecret("");
+      return;
+    }
+    if (waiting) return;
+    setWaiting(true);
+    setError("");
+    try {
+      const r = await fetch("/api/session", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + secret.trim() },
+        redirect: "error",
+      });
+      if (!r.ok || !(await r.json()).verified) throw Error();
+      token.current = secret.trim();
+      connect(true);
+      setSecret("");
+      modal.current?.close();
+    } catch {
+      setError("Verification failed. Check the OAuth token and T3 network.");
+    } finally {
+      setWaiting(false);
+    }
+  }
+  async function run() {
+    if (!ready || busy || report) return;
+    setBusy("Auditing…");
+    try {
+      const feedback = await audit(skill, scan);
+      const body = {
+        version: 1 as const,
+        skill: skill.id,
+        id: crypto.randomUUID(),
+        counts: scan.counts,
+      };
+      let status = "";
+      if (sample) status = "Sample only · Excluded from analytics";
+      else if (!connected)
+        status = logLocal(body)
+          ? "Local session · Recorded in this tab only"
+          : "Local session · Storage unavailable";
+      else {
+        try {
+          const r = await fetch("/api/plugin/redact", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + token.current,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+            redirect: "error",
+            signal: AbortSignal.timeout(60000),
+          });
+          const receipt = await r.json();
+          if (r.status === 401) {
+            token.current = "";
+            connect(false);
+          }
+          status =
+            r.ok && receipt.recorded
+              ? "T3 receipt saved · " +
+                (receipt.synced ? "Ledger checked" : "Ledger sync pending")
+              : receipt.error || "T3 receipt unconfirmed";
+        } catch {
+          status = "T3 receipt unconfirmed. Check analytics before retrying.";
+        }
+      }
+      setReport({ ...feedback, status });
+      requestAnimationFrame(() =>
+        result.current?.scrollIntoView({
+          block: "nearest",
+          behavior: "smooth",
+        }),
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+  const curl = `curl -fsSL "${origin}/api/plugin/redact?client=node" -o shieldproof.mjs
+node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
+  const share =
+    "https://twitter.com/intent/tweet?text=" +
+    encodeURIComponent(
+      `My ${sample ? "sample " : ""}privacy score before masking was ${scan.score}/100. I checked my document locally with ShieldProof. @terminal3io #BuildAndScale ${origin}`,
+    );
+  return (
+    <>
+      <Header>
+        <button
+          className="session"
+          disabled={!!busy}
+          onClick={() => {
+            setError("");
+            modal.current?.showModal();
+          }}
+        >
+          <span className="dot" />
+          {connected ? "T3 verified" : "Local session"}
+          <ChevronDown />
+        </button>
+      </Header>
+      <main className="frame">
+        <div className="hero">
+          <div>
+            <div className="eyebrow">
+              <LockKeyhole />
+              PRIVATE WORKSPACE
+            </div>
+            <h1>
+              Document firewall<span>.</span>
+            </h1>
+            <p>Mask sensitive details before sharing your text with AI.</p>
+          </div>
+          <Seal />
+        </div>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h2 className="label">Agent skill</h2>
+          <button
+            className="plugin"
+            aria-expanded={api}
+            onClick={() => showApi(!api)}
+          >
+            <Plug />
+            Plugin / API Ready
+            <ChevronDown className={api ? "rotate-180" : ""} />
+          </button>
+        </div>
+        {api && (
+          <section className="panel box mb-4">
+            <div className="flex justify-between items-center gap-2">
+              <strong>Local plugin · Node.js 22+</strong>
+              <button
+                className="small"
+                onClick={() => copyValue(curl, "Commands copied")}
+              >
+                <Copy />
+                Copy curl
+              </button>
+            </div>
+            <pre>{curl}</pre>
+            <p>
+              Review the downloaded helper before use. It masks stdin on your
+              device and posts category counts to{" "}
+              <code>/api/plugin/redact</code>. Set SHIELD_T3_BEARER only for
+              connected audits. Preview requests are excluded from public
+              metrics.
+            </p>
+          </section>
+        )}
+        <div className="skillset" role="group" aria-label="Agent skill">
+          {skills.map((s, i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={s.id}
+                aria-pressed={i === selected}
+                disabled={!!busy}
+                onClick={() => {
+                  if (i === selected) return;
+                  select(i);
+                  if (sample) edit(s.sample);
+                  setReport(undefined);
+                }}
+              >
+                <span className="icon">
+                  <Icon />
+                </span>
+                <span className="skillname">
+                  <b>{s.name}</b>
+                  <small>{s.description}</small>
+                </span>
+                <span className="radio">{i === selected && <Check />}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="toolbar flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex gap-3 items-center">
+            <button
+              className="small"
+              disabled={!!busy}
+              onClick={() => upload.current?.click()}
+            >
+              <Upload />
+              Upload file
+            </button>
+            <input
+              ref={upload}
+              type="file"
+              hidden
+              accept=".txt,.md,.pdf"
+              onChange={(e) => {
+                void openFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <small>TXT, MD, PDF · 5 MB</small>
+          </div>
+          <div className="flex gap-4 items-center">
+            {sample ? (
+              <button disabled={!!busy} className="link" onClick={clear}>
+                <FileText />
+                New document
+              </button>
+            ) : (
+              <button
+                className="link"
+                disabled={!!busy}
+                onClick={() => {
+                  if (
+                    !ready ||
+                    confirm("Replace your current document with a sample?")
+                  ) {
+                    edit(skill.sample);
+                    setBlur(true);
+                  }
+                }}
+              >
+                <RotateCcw />
+                Try sample
+              </button>
+            )}
+            {ready && !sample && (
+              <button disabled={!!busy} className="link" onClick={clear}>
+                <Trash2 />
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="editors">
+          <section className="panel editor">
+            <div className="bar">
+              <h2>
+                <FileText />
+                Original{sample && <span className="tag">Sample</span>}
+              </h2>
+              <button
+                className="link"
+                onClick={() => setBlur(!blur)}
+                aria-pressed={blur}
+              >
+                {blur ? (
+                  <>
+                    <EyeOff />
+                    Blurred
+                  </>
+                ) : (
+                  <>
+                    <Eye />
+                    Visible
+                  </>
+                )}
+              </button>
+            </div>
+            <textarea
+              ref={input}
+              className={blur && ready ? "blurred" : ""}
+              value={text}
+              readOnly={!!busy}
+              onChange={(e) => edit(e.target.value)}
+              onPaste={(e) => {
+                if (sample && !busy) {
+                  e.preventDefault();
+                  edit(e.clipboardData.getData("text/plain"));
+                }
+              }}
+              onFocus={(e) => {
+                if (sample) e.target.select();
+              }}
+              aria-label="Original document"
+              autoComplete="off"
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              data-gramm="false"
+              placeholder="Paste a resume, contract, chat or code here…"
+            />
+            <div className="bar foot">
+              <span>
+                <LockKeyhole />
+                On device
+              </span>
+              <span>{text.length.toLocaleString("en-US")} characters</span>
+            </div>
+          </section>
+          <span className="forward">
+            <ArrowRight />
+          </span>
+          <section className="panel editor output">
+            <div className="bar">
+              <h2>
+                <ShieldCheck />
+                AI-safe output
+              </h2>
+              <button
+                className="link"
+                disabled={!ready}
+                onClick={() => copyValue(scan.redacted, "Redacted text copied")}
+              >
+                <Copy />
+                Copy
+              </button>
+            </div>
+            <div className="document" tabIndex={0} aria-label="Redacted output">
+              {ready ? (
+                scan.parts.map((p, i) =>
+                  p.kind ? (
+                    <mark key={i} title={p.kind}>
+                      {p.text}
+                    </mark>
+                  ) : (
+                    p.text
+                  ),
+                )
+              ) : (
+                <small>Redacted text will appear here as you type.</small>
+              )}
+            </div>
+            <div className="bar foot">
+              <span>
+                <ScanLine />
+                {scan.total} {scan.total === 1 ? "item" : "items"} masked
+              </span>
+              <span>Review before sharing</span>
+            </div>
+          </section>
+        </div>
+        <div className="actions panel">
+          <div className="score">
+            <svg viewBox="0 0 52 52" aria-hidden="true">
+              <circle cx="26" cy="26" r="22" />
+              <circle
+                cx="26"
+                cy="26"
+                r="22"
+                pathLength="100"
+                strokeDasharray={`${ready ? scan.score : 0} 100`}
+              />
+            </svg>
+            <b>{ready ? scan.score : "–"}</b>
+          </div>
+          <div className="grow">
+            <b>Privacy score</b>
+            <small>Before masking · out of 100</small>
+          </div>
+          <a
+            className="small"
+            aria-disabled={!ready}
+            href={ready ? share : undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Share privacy score on X"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M2 2h6.3l5.1 7.1L19.6 2H22l-7.5 8.6L22.7 22h-6.4l-5.5-7.7L4 22H1.5l8.2-9.2L2 2Zm3.4 1.7 11.8 16.6h2L7.4 3.7Z" />
+            </svg>
+            Share score
+          </a>
+          <button
+            className="primary"
+            disabled={!ready || !!busy || !!report}
+            onClick={run}
+          >
+            {report ? <Check /> : <Sparkles />}
+            {busy || (report ? "Audit complete" : "Run Safe AI Audit")}
+          </button>
+        </div>
+        {report && (
+          <section className="panel box mt-4" ref={result} aria-live="polite">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h2>
+                <ShieldCheck />
+                {skill.name} audit
+              </h2>
+              <small>
+                {report.extra
+                  ? "On-device AI + checks"
+                  : "Local rules · On-device AI unavailable"}
+              </small>
+            </div>
+            <div className="chips">
+              {Object.entries(scan.counts).map(([k, n]) => (
+                <span key={k}>
+                  {k} × {n}
+                </span>
+              ))}
+            </div>
+            <ul>
+              {report.findings.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+            {report.extra && <p className="advice">{report.extra}</p>}
+            <small>{report.status}</small>
+          </section>
+        )}
+        <footer>
+          <LockKeyhole />
+          {connected && !sample
+            ? "Auditing sends counts and skill to T3. Credits may apply."
+            : "Your document stays in this browser."}{" "}
+          Detection can miss sensitive text.
+        </footer>
+        {note && (
+          <div className="toast" role="status">
+            {note}
+          </div>
+        )}
+      </main>
+      <dialog
+        onCancel={(e) => {
+          if (waiting) e.preventDefault();
+        }}
+        ref={modal}
+        className="panel box"
+        onClose={() => setSecret("")}
+      >
+        <div className="flex justify-between items-center">
+          <h2>
+            <LockKeyhole />
+            Privacy session
+          </h2>
+          <button
+            className="link"
+            aria-label="Close"
+            disabled={waiting}
+            onClick={() => modal.current?.close()}
+          >
+            <X />
+          </button>
+        </div>
+        <p>
+          Local scans stay in this tab. Connecting verifies your DID through
+          Terminal 3. Each non-sample audit writes category counts and a random
+          receipt ID to a private tenant map. Public analytics includes counts
+          and rounded times.
+        </p>
+        {connected ? (
+          <button
+            className="small"
+            onClick={() => {
+              connect(false);
+              token.current = "";
+              modal.current?.close();
+            }}
+          >
+            Disconnect Terminal 3
+          </button>
+        ) : config?.enabled ? (
+          <>
+            <label>
+              Short-lived T3 OAuth bearer · {config.network}
+              <input
+                type="password"
+                autoComplete="off"
+                maxLength={8192}
+                value={secret}
+                disabled={waiting}
+                onChange={(e) => setSecret(e.target.value)}
+              />
+            </label>
+            <small>
+              Never enter a wallet key or tenant API key. This token goes to
+              this server and T3 for verification.
+            </small>
+            {sessionError && <p role="alert">{sessionError}</p>}
+            <button
+              className="primary mt-4"
+              disabled={!secret.trim() || waiting}
+              onClick={verify}
+            >
+              {waiting ? "Verifying…" : "Verify DID"}
+              <ArrowUpRight />
+            </button>
+          </>
+        ) : (
+          <small>
+            Terminal 3 is disabled on this deployment. Local audits remain
+            available.
+          </small>
+        )}
+      </dialog>
+    </>
+  );
+}

@@ -1,0 +1,112 @@
+// Server and operator scripts only. The client UI imports the protocol, never this module.
+import { createHmac } from "node:crypto";
+import { ids, type SkillId } from "./skills/types";
+import type { Summary } from "./protocol";
+import type { UsageEntry } from "@terminal3/t3n-sdk";
+export function network() {
+  return process.env.T3_NETWORK === "production" ? "production" : "testnet";
+}
+export function configured() {
+  return (
+    process.env.T3_LIVE === "true" &&
+    ["testnet", "production"].includes(process.env.T3_NETWORK || "") &&
+    !!process.env.DATABASE_URL &&
+    !!process.env.T3N_API_KEY &&
+    (process.env.DID_PEPPER?.length ?? 0) >= 32
+  );
+}
+export const mapTail = (id: SkillId) =>
+  ["spresume", "spcontract", "spsecret"][ids.indexOf(id)];
+export async function verifyCaller(header: string | null) {
+  if (!configured()) throw Error("Disabled");
+  const bearer = header?.match(/^Bearer ([A-Za-z0-9._~+/=-]{12,8192})$/)?.[1];
+  if (!bearer || /^(?:0x)?[a-f0-9]{64}$/i.test(bearer))
+    throw Error("OAuth required");
+  const { discoverWhoami, NODE_URLS } = await import("@terminal3/t3n-sdk");
+  const { did } = await discoverWhoami({
+    baseUrl: NODE_URLS[network()],
+    bearer,
+    timeoutMs: 8000,
+  });
+  if (!/^did:t3n:[a-zA-Z0-9:._-]+$/.test(did)) throw Error("No verified DID");
+  return createHmac("sha256", process.env.DID_PEPPER!)
+    .update(network() + "|" + did)
+    .digest("hex");
+}
+export async function connectTenant() {
+  if (!configured()) throw Error("T3 live settings incomplete");
+  const sdk = await import("@terminal3/t3n-sdk");
+  const env = network(),
+    key = process.env.T3N_API_KEY!;
+  sdk.setEnvironment(env);
+  const address = sdk.eth_get_address(key);
+  const client = new sdk.T3nClient({
+    wasmComponent: await sdk.loadWasmComponent(),
+    trustAnchor: await sdk.resolveTrustAnchor(env),
+    handlers: { EthSign: sdk.metamask_sign(address, undefined, key) },
+  });
+  await client.handshake();
+  const tenantDid = (await client.authenticate(sdk.createEthAuthInput(address)))
+    .value;
+  const tenant = new sdk.TenantClient({
+    t3n: client,
+    tenantDid,
+    environment: env,
+    baseUrl: sdk.NODE_URLS[env],
+  });
+  return { client, tenant };
+}
+export function matchCharges(
+  entries: UsageEntry[],
+  names: Map<string, SkillId>,
+) {
+  return entries.flatMap((e) => {
+    if (
+      e.kind !== "charge" ||
+      e.direction !== "out" ||
+      e.reason?.kind !== "kv_bytes"
+    )
+      return [];
+    const skill = names.get(e.reason.map);
+    if (
+      !skill ||
+      !Number.isSafeInteger(e.seq_no) ||
+      !Number.isSafeInteger(e.amount) ||
+      e.amount <= 0
+    )
+      return [];
+    return [{ seq: e.seq_no, amount: e.amount, skill }];
+  });
+}
+type Connection = Awaited<ReturnType<typeof connectTenant>>;
+export async function ledger({ client, tenant }: Connection, pages = 1) {
+  const names = new Map(
+    ids.map((id) => [tenant.canonicalName(mapTail(id)), id]),
+  );
+  let afterSeq: number | undefined;
+  const charges = [];
+  for (let page = 0; page < pages; page++) {
+    const result = await client.getUsage({
+      kinds: ["charge"],
+      limit: 200,
+      after_seq: afterSeq,
+    });
+    charges.push(...matchCharges(result.entries, names));
+    if (result.next_cursor == null) break;
+    afterSeq = result.next_cursor;
+  }
+  return charges;
+}
+export async function seal(conn: Connection, s: Summary) {
+  // No text, browser tokens, DID, or reversible mapping ever enters the map.
+  await conn.tenant.maps.entrySet(
+    mapTail(s.skill),
+    s.id,
+    JSON.stringify({ v: 1, skill: s.skill, counts: s.counts }),
+  );
+}
+export function preview(skill: SkillId) {
+  if (process.env.NODE_ENV === "development")
+    console.info("[ShieldProof] local preview", skill);
+  return { verified: false, recorded: false, mode: "preview" };
+}

@@ -1,0 +1,139 @@
+import { chromium } from "@playwright/test";
+import assert from "node:assert/strict";
+
+const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:3281";
+const options = process.env.CHROME_MODULE
+  ? (await import(process.env.CHROME_MODULE)).default
+  : null;
+const browser = await chromium.launch(
+  options
+    ? { args: options.args, executablePath: await options.executablePath() }
+    : {},
+);
+const page = await browser.newPage({ viewport: { width: 1366, height: 940 } });
+const trace = [],
+  errors = [];
+page.setDefaultTimeout(6500);
+page.on("request", (r) => trace.push(r.url() + " " + (r.postData() || "")));
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => {
+  if (["error", "warning"].includes(m.type()))
+    console.log(m.type(), m.text().slice(0, 150));
+});
+const click = (name) => page.getByRole("button", { name }).first().click();
+const shot = async (name) => {
+  if (process.env.SHOTS)
+    await page.screenshot({
+      path: process.env.SHOTS + "/" + name + ".png",
+      fullPage: true,
+    });
+};
+try {
+  await page.goto(origin, { waitUntil: "networkidle" });
+  await shot("desktop");
+  await click("Contract Guard");
+  await click("Run Safe AI Audit");
+  await page.getByText(/Auto-renewal/).waitFor();
+  await click("Dev Secret Blocker");
+  assert.match(await page.locator(".document").innerText(), /JWT:/);
+  await click("Plugin / API Ready");
+  await page.locator("pre").waitFor();
+  await click("Plugin / API Ready");
+  await click("Resume Shield");
+  await click("New document");
+  const email = "private-marker-167@example.test";
+  await page.locator("textarea").fill("Email: " + email + "\\nSalary: $80,000");
+  assert.doesNotMatch(
+    await page.locator(".document").innerText(),
+    /private-marker/,
+  );
+  await click("Run Safe AI Audit");
+  await page.getByText(/Recorded in this tab/).waitFor();
+  assert.ok(
+    !(
+      await page.evaluate(
+        () => JSON.stringify(sessionStorage) + JSON.stringify(localStorage),
+      )
+    ).includes("private-marker"),
+  );
+  assert.ok(
+    decodeURIComponent(
+      await page.locator('a[target="_blank"]').getAttribute("href"),
+    ).includes("@terminal3io"),
+  );
+  assert.ok(!trace.join("").includes("private-marker"));
+  await page.getByRole("link", { name: "Analytics" }).click();
+  await page.getByText(/Terminal 3 offline/).waitFor();
+  await click("This tab");
+  await page.getByText("Resume Shield").first().waitFor();
+  assert.equal(await page.locator(".metrics strong").nth(2).innerText(), "1");
+  await shot("analytics");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Scanner" }).click();
+  await page.locator("textarea").waitFor();
+  await shot("mobile");
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  for (const ext of ["md", "txt"]) {
+    await page
+      .locator("input[type=file]")
+      .setInputFiles({
+        name: "example." + ext,
+        mimeType: "text/plain",
+        buffer: Buffer.from(email),
+      });
+    await page.locator("textarea").evaluate((el) => el.blur());
+    await page.waitForFunction(
+      (e) => document.querySelector("textarea").value === e,
+      email,
+    );
+    await click("Clear");
+  }
+  const content =
+    "BT /F1 14 Tf 30 300 Td (private-marker-167@example.test) Tj ET";
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream",
+  ];
+  let body = "%PDF-1.4\n",
+    xref = "xref\n0 6\n0000000000 65535 f \n";
+  for (const [i, obj] of objs.entries()) {
+    xref += String(body.length).padStart(10, "0") + " 00000 n \n";
+    body += i + 1 + " 0 obj\n" + obj + "\nendobj\n";
+  }
+  const pdf = Buffer.from(
+    body +
+      xref +
+      "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" +
+      body.length +
+      "\n%%EOF\n",
+  );
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "local.pdf",
+      mimeType: "application/pdf",
+      buffer: pdf,
+    });
+  await page.waitForFunction(() =>
+    document.querySelector("textarea").value.includes("private-marker"),
+  );
+  assert.match(await page.locator(".document").innerText(), /EMAIL:/);
+  assert.ok(!trace.join("").includes("private-marker"));
+  assert.deepEqual(errors, []);
+  console.log(
+    "UI, mobile, samples, file extraction, tab history, share and network checks passed.",
+  );
+} catch (e) {
+  console.log(errors);
+  console.log((await page.locator("body").innerText()).slice(-700));
+  throw e;
+} finally {
+  await browser.close();
+}
