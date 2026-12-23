@@ -31,6 +31,23 @@ const shot = async (name) => {
 try {
   await page.goto(origin, { waitUntil: "networkidle" });
   await shot("desktop");
+  await click("Before");
+  assert.match(
+    await page.locator(".demo-rows").innerText(),
+    /maya@example.com/,
+  );
+  await click("After masking");
+  assert.doesNotMatch(
+    await page.locator(".demo-rows").innerText(),
+    /maya@example.com/,
+  );
+  assert.match(await page.locator(".demo-rows").innerText(), /EMAIL/);
+  await page.getByRole("link", { name: "Open scanner" }).click();
+  assert.equal(new URL(page.url()).hash, "#workspace");
+  assert.match(
+    await page.locator(".scan-widgets").innerText(),
+    /Sensitive matches/,
+  );
   for (const [id, name] of [
     ["contract-guard", "Contract Guard"],
     ["dev-secret-blocker", "Dev Secret Blocker"],
@@ -69,6 +86,11 @@ try {
   await click("New document");
   const email = "private-marker-167@example.test";
   await page.locator("textarea").fill("Email: " + email + "\\nSalary: $80,000");
+  assert.match(await page.locator(".scan-widgets").innerText(), /EMAIL/);
+  assert.doesNotMatch(
+    await page.locator(".scan-widgets").innerText(),
+    /private-marker/,
+  );
   assert.doesNotMatch(
     await page.locator(".document").innerText(),
     /private-marker/,

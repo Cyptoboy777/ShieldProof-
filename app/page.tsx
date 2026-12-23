@@ -270,14 +270,43 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               PRIVATE WORKSPACE
             </div>
             <h1>
-              Document firewall<span>.</span>
-              <span className="shine">Check before you paste.</span>
+              Keep what’s private.
+              <br />
+              <span className="shine">Share what matters.</span>
             </h1>
-            <p>Hide sensitive details before sharing with AI.</p>
+            <p>
+              Meet your document firewall. Detect and mask sensitive details on
+              your device before sharing with AI.
+            </p>
+            <div className="hero-cta">
+              <a className="primary" href="#workspace">
+                <ScanLine /> Open scanner <ArrowRight />
+              </a>
+              <span className="hero-caption">
+                <span className="dot" /> No account needed
+              </span>
+            </div>
           </div>
           <LiveDemo />
         </div>
         <Marquee />
+        <section
+          id="workspace"
+          className="workspace-heading"
+          aria-label="Scanner workspace"
+        >
+          <div>
+            <div className="label">01 / SCANNER</div>
+            <h2>Privacy workspace</h2>
+            <p>
+              Choose an agent skill, paste or upload, then review the masked
+              output.
+            </p>
+          </div>
+          <span className="workspace-status">
+            <span className="dot" /> Scan active locally
+          </span>
+        </section>
         <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="label">Agent skill</h2>
           <button
@@ -491,6 +520,43 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               <span>Review before sharing</span>
             </div>
           </section>
+        </div>
+        <div className="scan-widgets" aria-label="Current scan overview">
+          <div className="scan-widget">
+            <span>
+              <ScanLine /> Sensitive matches
+            </span>
+            <strong>{ready ? scan.total : "–"}</strong>
+            <small>Detected in this document</small>
+          </div>
+          <div className="scan-widget">
+            <span>
+              <ShieldCheck /> Categories
+            </span>
+            <strong>{ready ? Object.keys(scan.counts).length : "–"}</strong>
+            <small>Types of detected data</small>
+          </div>
+          <div className="scan-widget scan-category">
+            <span>
+              <LockKeyhole /> Current detections
+            </span>
+            <div className="widget-chips">
+              {Object.entries(scan.counts)
+                .filter(([, n]) => n > 0)
+                .map(([key, n]) => (
+                  <span key={key}>
+                    {key} <b>{n}</b>
+                  </span>
+                ))}
+              {!scan.total && (
+                <small>
+                  {ready
+                    ? "No matches found. Review manually."
+                    : "Add a document to begin."}
+                </small>
+              )}
+            </div>
+          </div>
         </div>
         <div className="actions panel">
           <div className="score">
