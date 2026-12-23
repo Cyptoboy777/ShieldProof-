@@ -15,6 +15,9 @@ export type Summary = z.infer<typeof summary>;
 export type EventRow = { skill: SkillId; at: string; total: number };
 export type Stats = {
   meter?: string;
+  ledgerCredits?: number;
+  measuredCredits?: number;
+  validation?: string;
   ledgerSync?: {
     receiptCheck?: "verified" | "missing" | "unavailable";
     reason?: ReturnType<typeof import("./t3-client").explainEmpty>;

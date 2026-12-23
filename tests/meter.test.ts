@@ -79,3 +79,58 @@ test("metering separates setup and validation, rejects unrelated or invalid entr
     ],
   );
 });
+
+import { difference } from "../lib/meter";
+import { combineCharges, createMeasurement } from "../lib/db";
+import { empty } from "../lib/protocol";
+import { PGlite } from "@electric-sql/pglite";
+
+test("strict balance measurement rejects ambiguous or reserved changes", () => {
+  const start = { available: 100, reserved: 0, version: 2 };
+  const end = { available: 90, reserved: 0, version: 3 };
+  assert.deepEqual(difference(start, end), {
+    state: "measured",
+    amount: 10,
+    revision: 3,
+  });
+  for (const b of [
+    undefined,
+    start,
+    { ...end, version: 4 },
+    { ...end, available: 101 },
+    { ...end, reserved: 1 },
+    { ...end, available: 1.1 },
+  ])
+    assert.notEqual(difference(start, b).state, "measured");
+});
+test("itemized amounts replace balance changes in the same category", () => {
+  const base = empty("testnet");
+  base.charges = { registration: 1, "resume-shield": 0.05 };
+  base.credits = 1.05;
+  const merged = combineCharges(base, {
+    validation: 7,
+    "resume-shield": 50000,
+  });
+  assert.equal(merged.credits, 1.050007);
+  assert.equal(merged.measuredCredits, 0.000007);
+  assert.equal(merged.charges["resume-shield"], 0.05);
+});
+test("concurrent observations cannot count one revision twice", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(createMeasurement);
+    await db.exec(
+      "insert into sp_measurement values ('one','validation',1,20,'measured'),('two','resume-shield',1,20,'measured') on conflict do nothing",
+    );
+    assert.equal(
+      (
+        await db.query<{ n: number }>(
+          "select count(*)::int as n from sp_measurement",
+        )
+      ).rows[0].n,
+      1,
+    );
+  } finally {
+    await db.close();
+  }
+});

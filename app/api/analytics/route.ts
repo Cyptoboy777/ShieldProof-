@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { latestSync, refreshLedger } from "@/lib/auto-sync";
-import { meterStatus, stats } from "@/lib/db";
+import { measuredStats, meterStatus, stats } from "@/lib/db";
 import { configured } from "@/lib/t3-client";
 import { empty } from "@/lib/protocol";
 import { reply } from "@/lib/http";
@@ -19,7 +19,11 @@ export async function GET() {
         }),
       );
     }
-    return reply(data);
+    return reply(
+      data.meter === "ready"
+        ? await measuredStats(data).catch(() => data)
+        : data,
+    );
   } catch {
     return reply({ error: "Analytics unavailable" }, 503);
   }

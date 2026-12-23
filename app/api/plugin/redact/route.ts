@@ -9,8 +9,14 @@ import {
   ledger,
   network,
 } from "@/lib/t3-client";
-import { runScore } from "@/lib/meter";
-import { meterStatus, reserve, finish, saveCharges } from "@/lib/db";
+import { measureScore } from "@/lib/meter";
+import {
+  recordMeasurement,
+  meterStatus,
+  reserve,
+  finish,
+  saveCharges,
+} from "@/lib/db";
 import { reply, readSmall } from "@/lib/http";
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -60,9 +66,14 @@ export async function POST(req: Request) {
   try {
     const conn = await connectTenant();
     const ready = (await meterStatus().catch(() => "unavailable")) === "ready";
-    const confirmedScore = ready
-      ? await runScore(conn, body.skill, body.counts)
-      : score;
+    const measured = ready
+      ? await measureScore(conn, body.skill, body.counts)
+      : undefined;
+    const balanceMeasured = measured
+      ? await recordMeasurement(body.id, body.skill, measured.delta).catch(
+          () => false,
+        )
+      : false;
     await seal(conn, body);
     await finish(body.id, "done");
     const inserted = await ledger(conn)
@@ -71,7 +82,8 @@ export async function POST(req: Request) {
     return reply({
       verified: true,
       recorded: true,
-      score: confirmedScore,
+      score: measured?.score ?? score,
+      balanceMeasured,
       contractVerified: ready,
       synced: inserted !== null,
       newCharges: inserted,

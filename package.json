@@ -15,7 +15,7 @@
     "plugin": "node --import tsx scripts/plugin.ts",
     "postinstall": "node scripts/pdf-worker.mjs && node scripts/bundle.mjs",
     "provision": "node --env-file=.env.local --import tsx scripts/provision.ts",
-    "prebuild": "node scripts/bundle.mjs && node --import tsx scripts/setup-meter.ts",
+    "prebuild": "node scripts/bundle.mjs && node --import tsx scripts/check-meter.ts",
     "sync": "node --env-file=.env.local --import tsx scripts/sync.ts",
     "test:browser": "node tests/browser.mjs",
     "bridge": "node --import tsx scripts/bridge.ts",

@@ -129,7 +129,7 @@ export default function Analytics() {
                   ? {
                       no_activity:
                         data.ledgerSync.receiptCheck === "verified"
-                          ? "Receipt found in the tenant map. T3 returned no usage entries."
+                          ? "Receipt verified. T3 returned no itemized charges."
                           : data.ledgerSync.receiptCheck === "missing"
                             ? "No usage entries. Check the configured tenant and network for the missing receipt."
                             : "No usage entries returned by T3",
@@ -166,6 +166,12 @@ export default function Analytics() {
             {fmt(data.charges.registration ?? 0)}
             {" · Test "}
             {fmt(data.charges.validation ?? 0)}
+            {data.measuredCredits ? (
+              <>
+                {" · Measured by balance change "}
+                {fmt(data.measuredCredits)}
+              </>
+            ) : null}
           </p>
         )}
         <div className="metrics">
@@ -294,7 +300,7 @@ export default function Analytics() {
         <p className="legend">
           {privateView
             ? "Only audits from this tab are visible. Samples are excluded and local audits use zero T3 credits."
-            : "One completed receipt counts as one protected document. Unique DIDs are verified callers, not a count of individuals. Mask counts are client-reported. Total T3 credits include confirmed storage fees for dedicated maps and charges for the ShieldProof scoring contract. Registration and test charges are separate from audit usage. Test calls do not add documents or DIDs. The server checks for new charges about every 5 minutes while this page is open and daily on Vercel."}
+            : "One completed receipt counts as one protected document. Unique DIDs are verified callers, not a count of individuals. Mask counts are client-reported. T3 spending includes itemized charges for dedicated maps and the scoring contract. Where a category has no itemized charges, it uses observed testnet balance decreases during scoring with a single balance revision and unchanged reserves. These measurements are not itemized fees. Registration and tests are separate from audit usage. Test calls do not add documents or DIDs. The server checks for new charges about every 5 minutes while this page is open and daily on Vercel."}
         </p>
       </main>
     </>

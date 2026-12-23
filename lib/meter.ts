@@ -36,3 +36,52 @@ export async function runScore(
     throw Error("Score mismatch");
   return result.score;
 }
+
+type Balance = Pick<
+  Awaited<ReturnType<T3nClient["getBalance"]>>,
+  "available" | "reserved" | "version"
+>;
+export function difference(before?: Balance, after?: Balance) {
+  if (
+    !before ||
+    !after ||
+    [before, after].some((b) =>
+      [b.available, b.reserved, b.version].some(
+        (n) => !Number.isSafeInteger(n) || n < 0,
+      ),
+    )
+  )
+    return { state: "unavailable" } as const;
+  if (before.reserved !== after.reserved)
+    return { state: "reservation_changed" } as const;
+  if (before.available === after.available)
+    return { state: "unchanged" } as const;
+  if (
+    after.available > before.available ||
+    after.version !== before.version + 1
+  )
+    return { state: "ambiguous" } as const;
+  return {
+    state: "measured",
+    amount: before.available - after.available,
+    revision: after.version,
+  } as const;
+}
+
+export async function measureScore(
+  conn: Parameters<typeof runScore>[0] & {
+    client: Pick<T3nClient, "getUsage">;
+  },
+  skill: SkillId | "validation",
+  counts: Counts,
+) {
+  const read = async () =>
+    conn.client
+      .getUsage()
+      .then((r) => r.balance)
+      .catch(() => undefined);
+  const before = await read();
+  const score = await runScore(conn, skill, counts);
+  const delta = difference(before, await read());
+  return { score, delta };
+}

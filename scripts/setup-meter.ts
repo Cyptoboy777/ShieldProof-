@@ -86,11 +86,6 @@ async function setup() {
     console.warn("Testnet setup stopped", status);
   }
 }
-if (
-  process.argv.includes("--testnet") ||
-  (process.env.VERCEL_ENV === "production" &&
-    process.env.T3_NETWORK === "testnet" &&
-    process.env.VERCEL_GIT_REPO_SLUG?.toLowerCase() === "shieldproof-")
-) {
-  await setup().catch(() => console.warn("Testnet setup unavailable"));
+if (process.argv.includes("--testnet")) {
+  await setup();
 }

@@ -33,3 +33,65 @@ export async function meterStatus() {
   const [row] = await sql`select stage from sp_meter where digest=${digest}`;
   return String(row?.stage ?? "inactive");
 }
+
+export const createMeasurement = `create table if not exists sp_measurement(
+  event text primary key, skill text not null, revision bigint unique,
+  amount bigint check(amount>0), state text not null,
+  check((state='measured') = (amount is not null and revision is not null))
+)`;
+type Delta = ReturnType<typeof import("./meter").difference>;
+export async function recordMeasurement(
+  event: string,
+  skill: Summary["skill"] | "validation",
+  delta: Delta,
+) {
+  const sql = db();
+  const rows =
+    await sql`insert into sp_measurement(event,skill,revision,amount,state)
+    values (${event},${skill},${delta.revision ?? null},${delta.amount ?? null},${delta.state})
+    on conflict do nothing returning amount`;
+  return Boolean(rows[0]?.amount);
+}
+
+export function combineCharges(
+  base: Stats,
+  measured: Partial<Record<Summary["skill"] | "validation", number>>,
+) {
+  const charges = { ...base.charges };
+  let extra = 0;
+  for (const key of [
+    "resume-shield",
+    "contract-guard",
+    "dev-secret-blocker",
+    "validation",
+  ] as const) {
+    // A ledger amount takes precedence over the entire corresponding category.
+    // We can't prove which measured calls are the same charges, so never sum both.
+    if (charges[key]) continue;
+    const units = measured[key];
+    if (units && Number.isSafeInteger(units) && units > 0) {
+      charges[key] = units / 1e6;
+      extra += units;
+    }
+  }
+  return {
+    ...base,
+    charges,
+    credits: (Math.round(base.credits * 1e6) + extra) / 1e6,
+    ledgerCredits: base.credits,
+    measuredCredits: extra / 1e6,
+  };
+}
+export async function measuredStats(base: Stats) {
+  const sql = db();
+  const rows =
+    await sql`select skill, sum(amount) as units, max(state) filter(where skill='validation') as validation
+   from sp_measurement group by skill`;
+  const measured = Object.fromEntries(
+    rows.map((r) => [r.skill, Number(r.units)]),
+  );
+  return {
+    ...combineCharges(base, measured),
+    validation: rows.find((r) => r.skill === "validation")?.validation,
+  };
+}
