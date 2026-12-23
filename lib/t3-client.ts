@@ -5,18 +5,27 @@ import { ids, type SkillId } from "./skills/types";
 import type { Summary } from "./protocol";
 import type { UsageEntry } from "@terminal3/t3n-sdk";
 export function network() {
-  return process.env.T3_NETWORK === "production" ? "production" : "testnet";
+  return process.env.T3_NETWORK?.trim() === "production"
+    ? "production"
+    : "testnet";
+}
+// Public readiness reports only an operational state. No environment values.
+export function readiness() {
+  if (process.env.T3_LIVE?.trim() !== "true") return "disabled";
+  if (!["testnet", "production"].includes(process.env.T3_NETWORK?.trim() || ""))
+    return "network_required";
+  if (!process.env.DATABASE_URL?.trim()) return "storage_required";
+  if ((process.env.DID_PEPPER?.trim().length ?? 0) < 32)
+    return "identity_required";
+  if (!process.env.T3N_API_KEY?.trim()) return "identity_only";
+  return "ready";
 }
 export function configured() {
-  return sessionsEnabled() && !!process.env.T3N_API_KEY;
+  return readiness() === "ready";
 }
 export function sessionsEnabled() {
-  return (
-    process.env.T3_LIVE === "true" &&
-    ["testnet", "production"].includes(process.env.T3_NETWORK || "") &&
-    !!process.env.DATABASE_URL &&
-    (process.env.DID_PEPPER?.length ?? 0) >= 32
-  );
+  const state = readiness();
+  return state === "ready" || state === "identity_only";
 }
 export const mapTail = (id: SkillId) =>
   ["spresume", "spcontract", "spsecret"][ids.indexOf(id)];

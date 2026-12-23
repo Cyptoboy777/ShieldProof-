@@ -84,6 +84,10 @@ export async function POST(req: Request) {
       recorded: true,
       score: measured?.score ?? score,
       balanceMeasured,
+      measuredCredits:
+        balanceMeasured && measured?.delta.state === "measured"
+          ? measured.delta.amount / 1_000_000
+          : null,
       contractVerified: ready,
       synced: inserted !== null,
       newCharges: inserted,

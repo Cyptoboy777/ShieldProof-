@@ -1,4 +1,5 @@
 import {
+  readiness,
   sessionsEnabled,
   configured,
   verifyCaller,
@@ -8,6 +9,7 @@ import { reply } from "@/lib/http";
 export const runtime = "nodejs";
 export function GET() {
   return reply({
+    mode: readiness(),
     enabled: sessionsEnabled(),
     receipts: configured(),
     network: network(),

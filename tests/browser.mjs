@@ -32,13 +32,13 @@ try {
   await page.goto(origin, { waitUntil: "networkidle" });
   await shot("desktop");
   await click("Contract Guard");
-  await click("Run Safe AI Audit");
+  await click("Run audit");
   await page.getByText(/Auto-renewal/).waitFor();
   await click("Dev Secret Blocker");
   assert.match(await page.locator(".document").innerText(), /JWT:/);
-  await click("Plugin / API Ready");
+  await click("Plugin / API");
   await page.locator("pre").waitFor();
-  await click("Plugin / API Ready");
+  await click("Plugin / API");
   await click("Resume Shield");
   await click("New document");
   const email = "private-marker-167@example.test";
@@ -47,7 +47,7 @@ try {
     await page.locator(".document").innerText(),
     /private-marker/,
   );
-  await click("Run Safe AI Audit");
+  await click("Run audit");
   await page.getByText(/Recorded in this tab/).waitFor();
   assert.ok(
     !(

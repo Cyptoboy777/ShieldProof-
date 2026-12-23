@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). No credentials are needed for local mode. Select a skill to switch samples. Choose **New document** to replace the sample. **Blurred** reveals the input. **Run Safe AI Audit** checks the current text. **Share score** opens a draft tagged @terminal3io with only the pre-mask score, site origin and generic copy.
+Open [localhost:3000](http://localhost:3000). No credentials are needed for local mode. Select a skill to switch samples. Choose **New document** to replace the sample. **Blurred** reveals the input. **Run audit** checks the current text. **Share score** opens a draft tagged @terminal3io with only the pre-mask score, site origin and generic copy.
 
 ## Architecture
 

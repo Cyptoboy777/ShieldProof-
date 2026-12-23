@@ -318,3 +318,33 @@ test("DID verification can be enabled independently of receipts", async () => {
     process.env = previous;
   }
 });
+
+test("T3 config tolerates pasted line endings and never enables missing settings", async () => {
+  const { readiness, configured, network } = await import("../lib/t3-client");
+  const prior = { ...process.env };
+  try {
+    Object.assign(process.env, {
+      T3_LIVE: "true\n",
+      T3_NETWORK: "testnet\r\n",
+      DATABASE_URL: "fixture",
+      DID_PEPPER: "x".repeat(32),
+      T3N_API_KEY: "fixture",
+    });
+    assert.equal(readiness(), "ready");
+    assert.equal(network(), "testnet");
+    process.env.T3_NETWORK = "staging";
+    assert.equal(configured(), false);
+    process.env.T3_LIVE = "false";
+    assert.equal(readiness(), "disabled");
+    process.env.T3_LIVE = "true";
+    process.env.T3_NETWORK = "production\n";
+    assert.equal(network(), "production");
+    process.env.DATABASE_URL = "";
+    assert.equal(readiness(), "storage_required");
+    process.env.DATABASE_URL = "fixture";
+    process.env.DID_PEPPER = "short";
+    assert.equal(readiness(), "identity_required");
+  } finally {
+    process.env = prior;
+  }
+});

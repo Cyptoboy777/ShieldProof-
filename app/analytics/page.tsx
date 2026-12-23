@@ -58,6 +58,7 @@ export default function Analytics() {
   const data = privateView ? local : live || empty();
   const total = Object.values(data.counts).reduce((sum, n) => sum + n, 0);
   const loading = !privateView && !live;
+  const unavailable = !privateView && (loading || data.network === "local");
   return (
     <>
       <Header analytics>
@@ -81,12 +82,11 @@ export default function Analytics() {
           <div>
             <div className="eyebrow">
               <ChartNoAxesColumn />
-              TRACTION DASHBOARD
+              SHIELDPROOF
             </div>
             <h1>
               Analytics<span>.</span>
             </h1>
-            <p>Usage across all three agent skills.</p>
           </div>
         </div>
         <div className="flex items-center justify-between gap-3 flex-wrap mb-5">
@@ -114,45 +114,13 @@ export default function Analytics() {
                 : !live
                   ? "Checking connection…"
                   : data.network === "local"
-                    ? "Terminal 3 offline · No verified activity"
+                    ? "Terminal 3 offline · Showing local mode"
                     : data.network + " · Updates every 15s"}
           </small>
         </div>
-        {!privateView && !failed && data.ledgerSync && (
+        {!privateView && !failed && data.ledgerSync?.state === "failed" && (
           <p role="status" className="ledger-note">
-            Ledger ·{" "}
-            {
-              {
-                updated: "New charges saved",
-                current: "Matched charges already synced",
-                empty: data.ledgerSync.reason
-                  ? {
-                      no_activity:
-                        data.ledgerSync.receiptCheck === "verified"
-                          ? "Receipt verified. T3 returned no itemized charges."
-                          : data.ledgerSync.receiptCheck === "missing"
-                            ? "No usage entries. Check the configured tenant and network for the missing receipt."
-                            : "No usage entries returned by T3",
-                      no_charges: "T3 returned usage but no charges",
-                      no_outbound: "No outgoing charges in T3 usage",
-                      zero_fee: "T3 recorded zero cost for matching storage",
-                      invalid_units:
-                        "Storage amount or sequence needs verification",
-                      different_map:
-                        "Storage charges did not match the dedicated maps",
-                      map_invocation:
-                        "Map calls found without itemized storage charges",
-                      invocation:
-                        "No matching ShieldProof contract or storage charges",
-                      other_fees:
-                        "No attributable ShieldProof fees in T3 charges",
-                    }[data.ledgerSync.reason]
-                  : "No matching charges found",
-                failed: "Sync failed, automatic retry scheduled",
-              }[data.ledgerSync.state]
-            }
-            {" · "}
-            {data.ledgerSync.at.slice(0, 16).replace("T", " ")} UTC
+            Credit sync delayed. Showing saved totals.
           </p>
         )}
         <div className="metrics">
@@ -164,41 +132,35 @@ export default function Analytics() {
                   [
                     "Unique DIDs",
                     "T3 credits tracked",
-                    "Documents protected",
-                    "PII items blocked",
+                    "Audit receipts",
+                    "Items masked",
                   ][i]
                 }
               </h2>
               <strong>
-                {loading
+                {unavailable
                   ? "—"
                   : fmt([data.unique, data.credits, data.docs, total][i])}
               </strong>
             </section>
           ))}
         </div>
-        {!privateView && !failed && data.meter && data.meter !== "inactive" && (
+        {!privateView && data.meter === "ready" && (
           <section
             className="meter-detail panel"
             aria-label="T3 credit breakdown"
           >
             <div>
-              <b>
-                {data.meter === "ready"
-                  ? "T3 scoring contract verified"
-                  : "T3 scoring contract inactive"}
-              </b>
+              <b>T3 scoring contract verified</b>
               <p>
                 {data.measuredCredits
-                  ? "Includes " +
-                    fmt(data.measuredCredits) +
-                    " measured from balance changes."
-                  : "Itemized T3 charges only."}
+                  ? fmt(data.measuredCredits) + " measured from balance changes"
+                  : "Itemized charges"}
               </p>
             </div>
             <dl>
               <div>
-                <dt>Audits</dt>
+                <dt>Audit credits</dt>
                 <dd>
                   {fmt(
                     skills.reduce(
@@ -209,17 +171,15 @@ export default function Analytics() {
                 </dd>
               </div>
               <div>
-                <dt>Test calls</dt>
+                <dt>Test credits</dt>
                 <dd>{fmt(data.charges.validation ?? 0)}</dd>
               </div>
-              <div>
-                <dt>Registration</dt>
-                <dd>
-                  {data.charges.registration
-                    ? fmt(data.charges.registration)
-                    : "Unreported"}
-                </dd>
-              </div>
+              {data.charges.registration ? (
+                <div>
+                  <dt>Registration</dt>
+                  <dd>{fmt(data.charges.registration)}</dd>
+                </div>
+              ) : null}
             </dl>
           </section>
         )}
@@ -235,7 +195,7 @@ export default function Analytics() {
                 <div className="category" key={label}>
                   <div className="flex justify-between">
                     <span>{label}</span>
-                    <b>{fmt(n)}</b>
+                    <b>{unavailable ? "—" : fmt(n)}</b>
                   </div>
                   <div className="track">
                     <div
@@ -263,8 +223,8 @@ export default function Analytics() {
                 {skills.map((s) => (
                   <tr key={s.id}>
                     <td>{s.name}</td>
-                    <td>{data.bySkill[s.id] || 0}</td>
-                    <td>{fmt(data.charges[s.id] || 0)}</td>
+                    <td>{unavailable ? "—" : data.bySkill[s.id] || 0}</td>
+                    <td>{unavailable ? "—" : fmt(data.charges[s.id] || 0)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -275,7 +235,7 @@ export default function Analytics() {
           <div className="flex justify-between items-center">
             <h2>
               <Clock3 />
-              Recent sessions
+              Recent audits
             </h2>
             {privateView && (
               <button
@@ -320,14 +280,16 @@ export default function Analytics() {
                   : "Loading…"
                 : privateView
                   ? "Run an audit on your own document to see activity here."
-                  : "No verified receipts yet."}
+                  : unavailable
+                    ? "Public activity is unavailable."
+                    : "No verified receipts yet."}
             </p>
           )}
         </section>
         <p className="legend">
           {privateView
-            ? "Only audits from this tab are visible. Samples are excluded and local audits use zero T3 credits."
-            : "One completed receipt counts as one protected document. Unique DIDs are verified callers, not a count of individuals. Mask counts are client-reported. T3 spending includes itemized charges for dedicated maps and the scoring contract. Where a category has no itemized charges, it uses observed testnet balance decreases during scoring with a single balance revision and unchanged reserves. These measurements are not itemized fees. Registration and tests are separate from audit usage. Test calls do not add documents or DIDs. The server checks for new charges about every 5 minutes while this page is open and daily on Vercel."}
+            ? "Tab history excludes samples. Local checks use no T3 credits."
+            : "One receipt per audit. DIDs identify callers. Mask counts come from the scanner."}
         </p>
       </main>
     </>

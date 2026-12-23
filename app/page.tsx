@@ -204,16 +204,15 @@ export default function Home() {
           status =
             r.ok && receipt.recorded
               ? "T3 receipt saved · " +
-                (receipt.contractVerified ? "Contract verified · " : "") +
                 (receipt.replay
                   ? "Already recorded"
                   : receipt.balanceMeasured
-                    ? "Balance change measured"
+                    ? `${receipt.measuredCredits} T3 credits measured`
                     : !receipt.synced
                       ? "Ledger sync pending"
-                      : receipt.newCharges > 0
-                        ? "Ledger updated"
-                        : "No new charges found")
+                      : receipt.contractVerified
+                        ? "Score verified"
+                        : "Ledger checked")
               : receipt.error || "T3 receipt unconfirmed";
         } catch {
           status = "T3 receipt unconfirmed. Check analytics before retrying.";
@@ -263,7 +262,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             <h1>
               Document firewall<span>.</span>
             </h1>
-            <p>Mask sensitive details before sharing your text with AI.</p>
+            <p>Hide sensitive details before sharing with AI.</p>
           </div>
           <Seal />
         </div>
@@ -275,7 +274,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             onClick={() => showApi(!api)}
           >
             <Plug />
-            Plugin / API Ready
+            Plugin / API
             <ChevronDown className={api ? "rotate-180" : ""} />
           </button>
         </div>
@@ -428,7 +427,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               autoCapitalize="off"
               autoCorrect="off"
               data-gramm="false"
-              placeholder="Paste a resume, contract, chat or code here…"
+              placeholder="Paste your text here…"
             />
             <div className="bar foot">
               <span>
@@ -517,7 +516,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             onClick={run}
           >
             {report ? <Check /> : <Sparkles />}
-            {busy || (report ? "Audit complete" : "Run Safe AI Audit")}
+            {busy || (report ? "Audit complete" : "Run audit")}
           </button>
         </div>
         {report && (
@@ -528,9 +527,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                 {skill.name} audit
               </h2>
               <small>
-                {report.extra
-                  ? "On-device AI + checks"
-                  : "Local rules · On-device AI unavailable"}
+                {report.extra ? "On-device AI + checks" : "Local checks"}
               </small>
             </div>
             <div className="chips">
@@ -552,7 +549,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
         <footer>
           <LockKeyhole />
           {connected && config?.receipts && !sample
-            ? "Auditing sends counts and skill to T3. Credits may apply."
+            ? "T3 receives only counts, skill and receipt ID. Credits may apply."
             : "Your document stays in this browser."}{" "}
           Detection can miss sensitive text.
         </footer>
@@ -588,7 +585,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
           Local scans stay in this tab. Connecting verifies your DID through
           Terminal 3.{" "}
           {config?.receipts
-            ? "Each non-sample audit writes category counts and a random receipt ID to a private tenant map. Public analytics includes counts and rounded times."
+            ? "Connected audits share counts, skill and receipt ID. The document stays on this device."
             : config?.enabled
               ? "Identity verification only. This deployment does not yet issue tenant receipts. Audits stay in this tab."
               : ""}
@@ -653,10 +650,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             </details>
           </>
         ) : (
-          <small>
-            Terminal 3 is disabled on this deployment. Local audits remain
-            available.
-          </small>
+          <small>Local mode · T3 receipts unavailable.</small>
         )}
       </dialog>
     </>
