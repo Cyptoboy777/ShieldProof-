@@ -9,7 +9,8 @@ import {
   ledger,
   network,
 } from "@/lib/t3-client";
-import { reserve, finish, saveCharges } from "@/lib/db";
+import { runScore } from "@/lib/meter";
+import { meterStatus, reserve, finish, saveCharges } from "@/lib/db";
 import { reply, readSmall } from "@/lib/http";
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -58,6 +59,10 @@ export async function POST(req: Request) {
     return reply({ error: "Storage unavailable." }, 503);
   try {
     const conn = await connectTenant();
+    const ready = (await meterStatus().catch(() => "unavailable")) === "ready";
+    const confirmedScore = ready
+      ? await runScore(conn, body.skill, body.counts)
+      : score;
     await seal(conn, body);
     await finish(body.id, "done");
     const inserted = await ledger(conn)
@@ -66,7 +71,8 @@ export async function POST(req: Request) {
     return reply({
       verified: true,
       recorded: true,
-      score,
+      score: confirmedScore,
+      contractVerified: ready,
       synced: inserted !== null,
       newCharges: inserted,
       network: network(),

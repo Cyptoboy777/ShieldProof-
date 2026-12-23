@@ -25,3 +25,11 @@ export async function stats(): Promise<Stats> {
   const [r] = await sql`select stats from sp_totals`;
   return { ...r.stats, network: network() };
 }
+
+export async function meterStatus() {
+  if (network() !== "testnet") return "inactive";
+  const { digest } = await import("./meter");
+  const sql = db();
+  const [row] = await sql`select stage from sp_meter where digest=${digest}`;
+  return String(row?.stage ?? "inactive");
+}

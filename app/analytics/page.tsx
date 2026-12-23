@@ -143,15 +143,29 @@ export default function Analytics() {
                       map_invocation:
                         "Map calls found without itemized storage charges",
                       invocation:
-                        "Contract charges found without itemized storage charges",
-                      other_fees: "No itemized storage fees in T3 charges",
+                        "No matching ShieldProof contract or storage charges",
+                      other_fees:
+                        "No attributable ShieldProof fees in T3 charges",
                     }[data.ledgerSync.reason]
-                  : "No matching storage charges found",
+                  : "No matching charges found",
                 failed: "Sync failed, automatic retry scheduled",
               }[data.ledgerSync.state]
             }
             {" · "}
             {data.ledgerSync.at.slice(0, 16).replace("T", " ")} UTC
+          </p>
+        )}
+        {!privateView && !failed && data.meter && data.meter !== "inactive" && (
+          <p role="status">
+            {data.meter === "ready"
+              ? "T3 scoring contract verified"
+              : "T3 scoring contract not active"}
+            {" · Audit credits "}
+            {fmt(skills.reduce((sum, s) => sum + (data.charges[s.id] ?? 0), 0))}
+            {" · Registration "}
+            {fmt(data.charges.registration ?? 0)}
+            {" · Test "}
+            {fmt(data.charges.validation ?? 0)}
           </p>
         )}
         <div className="metrics">
@@ -162,7 +176,7 @@ export default function Analytics() {
                 {
                   [
                     "Unique DIDs",
-                    "T3 credits",
+                    "T3 credits spent",
                     "Documents protected",
                     "PII items blocked",
                   ][i]
@@ -280,7 +294,7 @@ export default function Analytics() {
         <p className="legend">
           {privateView
             ? "Only audits from this tab are visible. Samples are excluded and local audits use zero T3 credits."
-            : "One completed receipt counts as one protected document. Unique DIDs are verified callers, not a count of individuals. Mask counts are client-reported. Credits include only confirmed storage charges for the dedicated skill maps. Other fees and pending charges are excluded. The server checks for new charges about every 5 minutes while this page is open and daily on Vercel."}
+            : "One completed receipt counts as one protected document. Unique DIDs are verified callers, not a count of individuals. Mask counts are client-reported. Total T3 credits include confirmed storage fees for dedicated maps and charges for the ShieldProof scoring contract. Registration and test charges are separate from audit usage. Test calls do not add documents or DIDs. The server checks for new charges about every 5 minutes while this page is open and daily on Vercel."}
         </p>
       </main>
     </>

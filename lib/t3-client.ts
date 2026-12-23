@@ -1,5 +1,6 @@
 // Server and operator scripts only. The client UI imports the protocol, never this module.
 import { createHmac } from "node:crypto";
+import { functions, tail, version } from "./meter";
 import { ids, type SkillId } from "./skills/types";
 import type { Summary } from "./protocol";
 import type { UsageEntry } from "@terminal3/t3n-sdk";
@@ -68,18 +69,33 @@ export async function connectTenant() {
 export function matchCharges(
   entries: UsageEntry[],
   names: Map<string, SkillId>,
+  contractName?: string,
 ) {
   return entries.flatMap((e) => {
-    if (
-      e.kind !== "charge" ||
-      e.direction !== "out" ||
-      e.reason?.kind !== "kv_bytes"
+    if (e.kind !== "charge" || e.direction !== "out") return [];
+    const r = e.reason;
+    let skill: SkillId | "registration" | "validation" | undefined;
+    if (r?.kind === "kv_bytes") skill = names.get(r.map);
+    else if (
+      contractName &&
+      r?.kind === "invocation" &&
+      r.script_name === contractName
+    ) {
+      skill =
+        r.function === "validate"
+          ? "validation"
+          : ids.find((id) => functions[id] === r.function);
+    } else if (
+      contractName &&
+      r?.kind === "contract_register" &&
+      r.script_name === contractName &&
+      r.version === version
     )
-      return [];
-    const skill = names.get(e.reason.map);
+      skill = "registration";
     if (
       !skill ||
       !Number.isSafeInteger(e.seq_no) ||
+      e.seq_no < 0 ||
       !Number.isSafeInteger(e.amount) ||
       e.amount <= 0
     )
@@ -140,7 +156,7 @@ export async function inspectLedger({ client, tenant }: Connection, pages = 1) {
     const recent = await client.getUsage({ limit: 200 });
     entries.push(...recent.entries);
   }
-  const rows = matchCharges(entries, names);
+  const rows = matchCharges(entries, names, tenant.canonicalName(tail));
   return {
     rows,
     reason: rows.length ? undefined : explainEmpty(entries, names),

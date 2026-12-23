@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { latestSync, refreshLedger } from "@/lib/auto-sync";
-import { stats } from "@/lib/db";
+import { meterStatus, stats } from "@/lib/db";
 import { configured } from "@/lib/t3-client";
 import { empty } from "@/lib/protocol";
 import { reply } from "@/lib/http";
@@ -10,7 +10,8 @@ export async function GET() {
   if (!configured()) return reply(empty());
   try {
     const data = await stats();
-    if (data.docs > 0) {
+    data.meter = await meterStatus().catch(() => "unavailable");
+    if (data.docs > 0 || data.meter === "ready") {
       data.ledgerSync = await latestSync().catch(() => undefined);
       after(() =>
         refreshLedger(data.ledgerSync).catch(() => {

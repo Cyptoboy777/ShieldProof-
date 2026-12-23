@@ -204,13 +204,14 @@ export default function Home() {
           status =
             r.ok && receipt.recorded
               ? "T3 receipt saved · " +
+                (receipt.contractVerified ? "Contract verified · " : "") +
                 (receipt.replay
                   ? "Already recorded"
                   : !receipt.synced
                     ? "Ledger sync pending"
                     : receipt.newCharges > 0
                       ? "Ledger updated"
-                      : "No new storage charges found")
+                      : "No new charges found")
               : receipt.error || "T3 receipt unconfirmed";
         } catch {
           status = "T3 receipt unconfirmed. Check analytics before retrying.";

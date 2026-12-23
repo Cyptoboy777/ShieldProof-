@@ -1,0 +1,17 @@
+package z:shieldproof@0.1.0;
+
+world shieldproof {
+  export contracts;
+}
+
+interface contracts {
+  record generic-input {
+    input: option<list<u8>>,
+    user-profile: option<list<u8>>,
+    context: option<list<u8>>,
+  }
+  resume: func(req: generic-input) -> result<list<u8>, string>;
+  contract: func(req: generic-input) -> result<list<u8>, string>;
+  secrets: func(req: generic-input) -> result<list<u8>, string>;
+  validate: func(req: generic-input) -> result<list<u8>, string>;
+}
