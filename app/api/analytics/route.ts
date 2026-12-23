@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { autoSync } from "@/lib/auto-sync";
+import { latestSync, refreshLedger } from "@/lib/auto-sync";
 import { stats } from "@/lib/db";
 import { configured } from "@/lib/t3-client";
 import { empty } from "@/lib/protocol";
@@ -10,7 +10,14 @@ export async function GET() {
   if (!configured()) return reply(empty());
   try {
     const data = await stats();
-    if (data.docs > 0) after(() => autoSync());
+    if (data.docs > 0) {
+      data.ledgerSync = await latestSync().catch(() => undefined);
+      after(() =>
+        refreshLedger().catch(() => {
+          console.warn("Ledger status unavailable");
+        }),
+      );
+    }
     return reply(data);
   } catch {
     return reply({ error: "Analytics unavailable" }, 503);

@@ -14,6 +14,10 @@ export const summary = z.strictObject({
 export type Summary = z.infer<typeof summary>;
 export type EventRow = { skill: SkillId; at: string; total: number };
 export type Stats = {
+  ledgerSync?: {
+    at: string;
+    state: "updated" | "current" | "empty" | "failed";
+  };
   unique: number;
   credits: number;
   docs: number;

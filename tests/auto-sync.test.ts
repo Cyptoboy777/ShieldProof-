@@ -47,7 +47,11 @@ test("concurrent polls, delayed storage charges and repeated pages", async () =>
         );
         return r.rows.length;
       });
-    await Promise.all([poll(), poll(), poll()]);
+    const first = await Promise.all([poll(), poll(), poll()]);
+    assert.deepEqual(
+      first.filter(Boolean).map((r) => r?.state),
+      ["empty"],
+    );
     assert.equal(runs, 1);
     const total = async () =>
       (
@@ -60,7 +64,7 @@ test("concurrent polls, delayed storage charges and repeated pages", async () =>
       await db.exec(
         "update sp_sync set next_run = now() - interval '1 second'",
       );
-      await poll();
+      assert.equal((await poll())?.state, i === 0 ? "updated" : "current");
       assert.equal(await total(), 0.000123);
     }
     assert.equal(runs, 3);
@@ -71,7 +75,7 @@ test("concurrent polls, delayed storage charges and repeated pages", async () =>
 
 test("a ledger outage does not write charges or reject the background task", async () => {
   let wrote = false;
-  await autoSync(
+  const result = await autoSync(
     async () => true,
     async () => {
       throw Error("offline");
@@ -81,5 +85,6 @@ test("a ledger outage does not write charges or reject the background task", asy
       return 0;
     },
   );
+  assert.equal(result?.state, "failed");
   assert.equal(wrote, false);
 });

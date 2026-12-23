@@ -118,6 +118,21 @@ export default function Analytics() {
                     : data.network + " · Updates every 15s"}
           </small>
         </div>
+        {!privateView && !failed && data.ledgerSync && (
+          <p role="status">
+            Ledger ·{" "}
+            {
+              {
+                updated: "New charges saved",
+                current: "Matched charges already synced",
+                empty: "No matching storage charges found",
+                failed: "Sync failed, automatic retry scheduled",
+              }[data.ledgerSync.state]
+            }
+            {" · "}
+            {data.ledgerSync.at.slice(0, 16).replace("T", " ")} UTC
+          </p>
+        )}
         <div className="metrics">
           {[Users, Coins, FileCheck2, ShieldCheck].map((Icon, i) => (
             <section key={i} className="panel box">

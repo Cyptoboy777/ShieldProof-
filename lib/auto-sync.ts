@@ -1,16 +1,18 @@
 import { neon } from "@neondatabase/serverless";
 import { connectTenant, ledger } from "./t3-client";
+import type { Stats } from "./protocol";
 import { saveCharges } from "./db";
 
 // One shared slot per isolated deployment. Claim before contacting T3 so
 // concurrent public dashboard polls cannot each start a tenant handshake.
 export const createSlot = `create table if not exists sp_sync (
   singleton boolean primary key check (singleton),
-  next_run timestamptz not null
+  next_run timestamptz not null,
+  result jsonb
 )`;
 export const claimSlot = `insert into sp_sync as s (singleton, next_run)
   values (true, now() + interval '5 minutes')
-  on conflict (singleton) do update set next_run = excluded.next_run
+  on conflict (singleton) do update set next_run = excluded.next_run, result = null
   where s.next_run <= now() returning singleton`;
 
 async function claim() {
@@ -19,17 +21,34 @@ async function claim() {
     return (await sql.query(claimSlot, [])).length > 0;
   } catch (error) {
     // Upgrade existing deployments on first use only.
-    if ((error as { code?: string })?.code !== "42P01") throw error;
-    await sql.query(createSlot, []);
+    const code = (error as { code?: string })?.code;
+    if (code === "42P01") await sql.query(createSlot, []);
+    else if (code === "42703") {
+      await sql`alter table sp_sync add column if not exists result jsonb`;
+    } else throw error;
     return (await sql.query(claimSlot, [])).length > 0;
   }
+}
+
+type Result = NonNullable<Stats["ledgerSync"]>;
+export async function latestSync(): Promise<Result | undefined> {
+  const sql = neon(process.env.DATABASE_URL!);
+  const [row] = await sql`select result from sp_sync where singleton`;
+  return row?.result ?? undefined;
+}
+
+export async function refreshLedger() {
+  const result = await autoSync();
+  if (!result) return;
+  const sql = neon(process.env.DATABASE_URL!);
+  await sql`update sp_sync set result = ${JSON.stringify(result)}::jsonb where singleton`;
 }
 
 export async function autoSync(
   acquire = claim,
   read = async () => ledger(await connectTenant(), 5),
   save = saveCharges,
-) {
+): Promise<Result | undefined> {
   let stage = "claim";
   try {
     if (!(await acquire())) return;
@@ -38,8 +57,14 @@ export async function autoSync(
     stage = "save";
     const inserted = await save(rows);
     console.info("T3 ledger sync", { matched: rows.length, inserted });
+    return {
+      at: new Date().toISOString(),
+      state: inserted ? "updated" : rows.length ? "current" : "empty",
+    };
   } catch {
     // Never log tenant data, connection strings or SDK errors.
     console.warn("T3 ledger sync failed", { stage });
+    if (stage !== "claim")
+      return { at: new Date().toISOString(), state: "failed" };
   }
 }

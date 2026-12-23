@@ -59,3 +59,5 @@ create table if not exists sp_sync (
   singleton boolean primary key check (singleton),
   next_run timestamptz not null
 );
+-- statement
+alter table sp_sync add column if not exists result jsonb;
