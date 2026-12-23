@@ -716,13 +716,16 @@ dialog.panel {
 }
 @media (min-width: 1000px) {
   main:not(.dashboard) .hero {
-    min-height: 560px;
+    min-height: 755px;
     align-items: start;
     padding-top: 35px;
   }
   main:not(.dashboard) .hero > div:first-child {
-    align-self: center;
-    padding-bottom: 18px;
+    position: sticky;
+    top: 145px;
+    align-self: start;
+    margin-top: 100px;
+    padding-bottom: 0;
   }
   main:not(.dashboard) .demo {
     position: sticky;
@@ -733,5 +736,18 @@ dialog.panel {
 @media (prefers-reduced-motion: reduce) {
   .scene-controls {
     display: none;
+  }
+}
+
+@media (min-width: 1000px) and (max-height: 700px) {
+  main:not(.dashboard) .hero {
+    min-height: 650px;
+  }
+  main:not(.dashboard) .shield-scene {
+    height: 250px;
+  }
+  main:not(.dashboard) .hero > div:first-child {
+    top: 108px;
+    margin-top: 64px;
   }
 }

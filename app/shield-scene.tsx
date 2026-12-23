@@ -117,7 +117,12 @@ export function ShieldScene({
       targetP =
         reduced.matches || frozen.current
           ? 0
-          : clamp((start - rect.top) / Math.max(190, rect.height * 0.52));
+          : clamp(
+              (start - rect.top) /
+                (window.innerWidth >= 1000
+                  ? 218
+                  : Math.max(190, rect.height * 0.52)),
+            );
       schedule();
     }
     function point(e: PointerEvent) {
