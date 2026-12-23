@@ -119,7 +119,7 @@ export default function Analytics() {
           </small>
         </div>
         {!privateView && !failed && data.ledgerSync && (
-          <p role="status">
+          <p role="status" className="ledger-note">
             Ledger ·{" "}
             {
               {
@@ -155,25 +155,6 @@ export default function Analytics() {
             {data.ledgerSync.at.slice(0, 16).replace("T", " ")} UTC
           </p>
         )}
-        {!privateView && !failed && data.meter && data.meter !== "inactive" && (
-          <p role="status">
-            {data.meter === "ready"
-              ? "T3 scoring contract verified"
-              : "T3 scoring contract not active"}
-            {" · Audit credits "}
-            {fmt(skills.reduce((sum, s) => sum + (data.charges[s.id] ?? 0), 0))}
-            {" · Registration "}
-            {fmt(data.charges.registration ?? 0)}
-            {" · Test "}
-            {fmt(data.charges.validation ?? 0)}
-            {data.measuredCredits ? (
-              <>
-                {" · Measured by balance change "}
-                {fmt(data.measuredCredits)}
-              </>
-            ) : null}
-          </p>
-        )}
         <div className="metrics">
           {[Users, Coins, FileCheck2, ShieldCheck].map((Icon, i) => (
             <section key={i} className="panel box">
@@ -182,7 +163,7 @@ export default function Analytics() {
                 {
                   [
                     "Unique DIDs",
-                    "T3 credits spent",
+                    "T3 credits tracked",
                     "Documents protected",
                     "PII items blocked",
                   ][i]
@@ -196,6 +177,52 @@ export default function Analytics() {
             </section>
           ))}
         </div>
+        {!privateView && !failed && data.meter && data.meter !== "inactive" && (
+          <section
+            className="meter-detail panel"
+            aria-label="T3 credit breakdown"
+          >
+            <div>
+              <b>
+                {data.meter === "ready"
+                  ? "T3 scoring contract verified"
+                  : "T3 scoring contract inactive"}
+              </b>
+              <p>
+                {data.measuredCredits
+                  ? "Includes " +
+                    fmt(data.measuredCredits) +
+                    " measured from balance changes."
+                  : "Itemized T3 charges only."}
+              </p>
+            </div>
+            <dl>
+              <div>
+                <dt>Audits</dt>
+                <dd>
+                  {fmt(
+                    skills.reduce(
+                      (sum, s) => sum + (data.charges[s.id] ?? 0),
+                      0,
+                    ),
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Test calls</dt>
+                <dd>{fmt(data.charges.validation ?? 0)}</dd>
+              </div>
+              <div>
+                <dt>Registration</dt>
+                <dd>
+                  {data.charges.registration
+                    ? fmt(data.charges.registration)
+                    : "Unreported"}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        )}
         <div className="split">
           <section className="panel box">
             <h2>

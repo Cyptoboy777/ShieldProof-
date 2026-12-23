@@ -739,3 +739,45 @@ th:last-child {
     transition: none !important;
   }
 }
+
+.ledger-note,
+.meter-detail p,
+.meter-detail dt {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.ledger-note {
+  margin-bottom: 14px;
+}
+.meter-detail,
+.meter-detail dl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+}
+.meter-detail {
+  margin-top: 14px;
+  padding: 16px 20px;
+}
+.meter-detail b {
+  font-weight: 550;
+}
+.meter-detail dd {
+  font: 13px var(--mono);
+  color: var(--mint);
+}
+@media (max-width: 540px) {
+  .meter-detail {
+    padding: 14px;
+  }
+  .meter-detail dl {
+    width: 100%;
+    gap: 10px;
+  }
+  .metrics strong {
+    font-size: clamp(18px, 5.6vw, 25px);
+  }
+}

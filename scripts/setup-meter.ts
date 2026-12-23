@@ -3,7 +3,7 @@ import { neon } from "@neondatabase/serverless";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { configured, connectTenant, ledger, network } from "../lib/t3-client";
-import { saveCharges } from "../lib/db";
+import { createMeasurement, saveCharges } from "../lib/db";
 import { digest, runScore, tail, version } from "../lib/meter";
 
 function category(error: unknown) {
@@ -31,6 +31,7 @@ async function setup() {
     throw Error("Artifact mismatch");
   const sql = neon(process.env.DATABASE_URL!);
   await sql`create table if not exists sp_meter (digest text primary key, stage text not null, contract_id bigint, updated timestamptz not null default now())`;
+  await sql.query(createMeasurement, []);
   const lease =
     await sql`insert into sp_meter (digest,stage) values (${digest},'connecting') on conflict do nothing returning digest`;
   if (!lease.length) return;

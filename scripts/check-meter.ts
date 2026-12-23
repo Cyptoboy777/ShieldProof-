@@ -29,9 +29,4 @@ async function check() {
     await sql`update sp_measurement set state='unconfirmed' where event='score-v1-check' and state='started'`;
   }
 }
-if (
-  process.argv.includes("--testnet") ||
-  (process.env.VERCEL_ENV === "production" &&
-    process.env.VERCEL_GIT_REPO_SLUG?.toLowerCase() === "shieldproof-")
-)
-  await check().catch(() => console.warn("Measurement unavailable"));
+if (process.argv.includes("--testnet")) await check();

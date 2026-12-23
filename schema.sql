@@ -61,3 +61,12 @@ create table if not exists sp_sync (
 );
 -- statement
 alter table sp_sync add column if not exists result jsonb;
+
+-- statement
+create table if not exists sp_meter (digest text primary key, stage text not null, contract_id bigint, updated timestamptz not null default now());
+-- statement
+create table if not exists sp_measurement(
+  event text primary key, skill text not null, revision bigint unique,
+  amount bigint check(amount>0), state text not null,
+  check((state='measured') = (amount is not null and revision is not null))
+);
