@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
-import { connectTenant, inspectLedger } from "./t3-client";
+import { connectTenant, inspectLedger, mapTail } from "./t3-client";
+import { ids } from "./skills/types";
 import type { Stats } from "./protocol";
 import { saveCharges } from "./db";
 
@@ -14,7 +15,7 @@ export const claimSlot = `insert into sp_sync as s (singleton, next_run)
   values (true, now() + interval '5 minutes')
   on conflict (singleton) do update set next_run = excluded.next_run, result = null
   where s.next_run <= now()
-    or (s.result->>'state' = 'empty' and not (s.result ? 'reason'))
+    or (s.result->>'reason' = 'no_activity' and not (s.result ? 'receiptCheck'))
   returning singleton`;
 
 async function claim() {
@@ -39,8 +40,43 @@ export async function latestSync(): Promise<Result | undefined> {
   return row?.result ?? undefined;
 }
 
-export async function refreshLedger() {
-  const result = await autoSync();
+// Check one existing receipt when the usage feed is completely empty.
+// Cache the result until another receipt arrives. No new map writes.
+async function checkReceipt(
+  conn: Awaited<ReturnType<typeof connectTenant>>,
+  previous?: Result,
+): Promise<NonNullable<Result["receiptCheck"]>> {
+  const sql = neon(process.env.DATABASE_URL!);
+  const [row] =
+    await sql`select id, skill, created from sp_events where state='done' order by created desc limit 1`;
+  if (!row || !ids.includes(row.skill)) return "unavailable";
+  if (
+    previous?.receiptCheck &&
+    previous.receiptCheck !== "unavailable" &&
+    Date.parse(previous.at) >= new Date(row.created).getTime()
+  )
+    return previous.receiptCheck;
+  const raw = await conn.tenant.maps.entryGet(mapTail(row.skill), row.id);
+  if (raw === null) return "missing";
+  const record = JSON.parse(raw);
+  return record?.v === 1 && record?.skill === row.skill
+    ? "verified"
+    : "unavailable";
+}
+
+export async function refreshLedger(previous?: Result) {
+  let check: Result["receiptCheck"];
+  const result = await autoSync(claim, async () => {
+    const conn = await connectTenant();
+    const feed = await inspectLedger(conn, 5);
+    if (feed.reason === "no_activity") {
+      check = await checkReceipt(conn, previous).catch(
+        () => "unavailable" as const,
+      );
+    }
+    return feed;
+  });
+  if (result && check) result.receiptCheck = check;
   if (!result) return;
   const sql = neon(process.env.DATABASE_URL!);
   await sql`update sp_sync set result = ${JSON.stringify(result)}::jsonb where singleton`;

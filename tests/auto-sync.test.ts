@@ -137,3 +137,39 @@ test("empty results distinguish a mint, a free write, and unrelated fees", () =>
     "map_invocation",
   );
 });
+
+test("unfiltered fallback recovers only confirmed fees for the exact tenant map", async () => {
+  const e = {
+    seq_no: 100,
+    kind: "charge",
+    direction: "out",
+    amount: 15,
+    reason: { kind: "kv_bytes", map: "tenant.spresume" },
+  };
+  const conn = {
+    tenant: { canonicalName: (tail: string) => "tenant." + tail },
+    client: {
+      getUsage: async (opts: { kinds?: string[] }) => ({
+        entries: opts.kinds
+          ? []
+          : [
+              e,
+              {
+                ...e,
+                seq_no: 101,
+                reason: { kind: "kv_bytes", map: "someone.spresume" },
+              },
+              { ...e, seq_no: 102, kind: "mint" },
+              { ...e, seq_no: 103, direction: "in" },
+            ],
+      }),
+    },
+  };
+  const result = await inspectLedger(
+    conn as unknown as Parameters<typeof inspectLedger>[0],
+  );
+  assert.deepEqual(result.rows, [
+    { skill: "resume-shield", seq: 100, amount: 15 },
+  ]);
+  assert.equal(result.reason, undefined);
+});

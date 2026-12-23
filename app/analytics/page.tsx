@@ -127,7 +127,12 @@ export default function Analytics() {
                 current: "Matched charges already synced",
                 empty: data.ledgerSync.reason
                   ? {
-                      no_activity: "No usage entries returned by T3",
+                      no_activity:
+                        data.ledgerSync.receiptCheck === "verified"
+                          ? "Receipt found in the tenant map. T3 returned no usage entries."
+                          : data.ledgerSync.receiptCheck === "missing"
+                            ? "No usage entries. Check the configured tenant and network for the missing receipt."
+                            : "No usage entries returned by T3",
                       no_charges: "T3 returned usage but no charges",
                       no_outbound: "No outgoing charges in T3 usage",
                       zero_fee: "T3 recorded zero cost for matching storage",

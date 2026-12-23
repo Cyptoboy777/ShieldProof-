@@ -13,7 +13,7 @@ export async function GET() {
     if (data.docs > 0) {
       data.ledgerSync = await latestSync().catch(() => undefined);
       after(() =>
-        refreshLedger().catch(() => {
+        refreshLedger(data.ledgerSync).catch(() => {
           console.warn("Ledger status unavailable");
         }),
       );
