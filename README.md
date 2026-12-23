@@ -4,7 +4,7 @@ A local document firewall for the [Terminal 3 Build+Scale Agent Micro Grant](htt
 
 ## Start locally
 
-Use Node 24 LTS and npm. From the unzipped ShieldProof folder run these commands. Windows PowerShell users can substitute `npm.cmd` for `npm`.
+Use Node 22 LTS (22.16 or newer in the 22.x line) and npm. From the unzipped ShieldProof folder run these commands. Windows PowerShell users can substitute `npm.cmd` for `npm`.
 
 ```sh
 npm ci
@@ -65,7 +65,7 @@ For an HTTP-only tool, set a separate random `SHIELD_BRIDGE_KEY` of at least 32 
 
 ## Vercel and DoraHacks
 
-Import the folder as a Next.js project. Use Node 24, `npm ci` and `npm run build`. Install dev dependencies for the build. Postinstall generates the same-origin PDF assets and plugin clients. Deploy without credentials for a local demo or add the five server variables above for connected mode. Keep previews separate. Check hosting, database and T3 allowances before promising free operation.
+Import the folder as a Next.js project. Use Node 22.x, `npm ci` and `npm run build`. Install dev dependencies for the build. Postinstall generates the same-origin PDF assets and plugin clients. Deploy without credentials for a local demo or add the five server variables above for connected mode. Keep previews separate. Check hosting, database and T3 allowances before promising free operation.
 
 Run `npm test`, `npm run check` and `npm run build`. For browser checks start `npm run start -- -p 3281` with T3 disabled, install Chromium with `npx playwright install chromium` and run `npm run test:browser` in another terminal. Tests use fixtures and an embedded Postgres instance. Live provider checks require your own credentials.
 
