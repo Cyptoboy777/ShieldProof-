@@ -60,17 +60,15 @@ export async function POST(req: Request) {
     const conn = await connectTenant();
     await seal(conn, body);
     await finish(body.id, "done");
-    const synced = await ledger(conn)
+    const inserted = await ledger(conn)
       .then(saveCharges)
-      .then(
-        () => true,
-        () => false,
-      );
+      .catch(() => null);
     return reply({
       verified: true,
       recorded: true,
       score,
-      synced,
+      synced: inserted !== null,
+      newCharges: inserted,
       network: network(),
     });
   } catch {

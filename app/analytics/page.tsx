@@ -244,7 +244,7 @@ export default function Analytics() {
         <p className="legend">
           {privateView
             ? "Only audits from this tab are visible. Samples are excluded and local audits use zero T3 credits."
-            : "One completed receipt counts as one protected document. Unique DIDs are verified callers, not a count of individuals. Mask counts are client-reported. Credits include only confirmed storage charges for the dedicated skill maps. Other fees and pending charges are excluded."}
+            : "One completed receipt counts as one protected document. Unique DIDs are verified callers, not a count of individuals. Mask counts are client-reported. Credits include only confirmed storage charges for the dedicated skill maps. Other fees and pending charges are excluded. The server checks for new charges about every 5 minutes while this page is open and daily on Vercel."}
         </p>
       </main>
     </>

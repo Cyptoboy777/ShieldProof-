@@ -53,3 +53,9 @@ create table if not exists sp_sessions(
 );
 -- statement
 create index if not exists sp_session_expiry on sp_sessions(expires);
+
+-- statement
+create table if not exists sp_sync (
+  singleton boolean primary key check (singleton),
+  next_run timestamptz not null
+);

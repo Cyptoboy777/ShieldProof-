@@ -13,11 +13,12 @@ export async function finish(id: string, state: "done" | "unknown") {
   await sql`update sp_events set state=${state} where id=${id}::uuid and state='pending'`;
 }
 export async function saveCharges(rows: Awaited<ReturnType<typeof ledger>>) {
-  if (!rows.length) return;
+  if (!rows.length) return 0;
   const sql = db();
-  await sql`insert into sp_ledger(seq,amount,skill)
+  const inserted = await sql`insert into sp_ledger(seq,amount,skill)
  select seq,amount,skill from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as t(seq bigint,amount bigint,skill text)
- on conflict(seq) do nothing`;
+ on conflict(seq) do nothing returning seq`;
+  return inserted.length;
 }
 export async function stats(): Promise<Stats> {
   const sql = db();

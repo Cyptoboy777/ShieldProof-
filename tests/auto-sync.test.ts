@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PGlite } from "@electric-sql/pglite";
+import { readFile } from "node:fs/promises";
+import { autoSync, claimSlot, createSlot } from "../lib/auto-sync";
+import { ledger } from "../lib/t3-client";
+
+test("concurrent polls, delayed storage charges and repeated pages", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(await readFile("schema.sql", "utf8"));
+    await db.exec("drop table sp_sync");
+    await db.exec(createSlot);
+    const claim = async () => (await db.query(claimSlot)).rows.length === 1;
+    let runs = 0;
+    const read = async () => {
+      runs++;
+      const connection = {
+        tenant: { canonicalName: (tail: string) => "test." + tail },
+        client: {
+          async getUsage({ after_seq }: { after_seq?: number }) {
+            if (runs === 1) return { entries: [] };
+            if (after_seq === undefined)
+              return { entries: [], next_cursor: 11 };
+            assert.equal(after_seq, 11);
+            return {
+              entries: [
+                {
+                  kind: "charge",
+                  direction: "out",
+                  seq_no: 11,
+                  amount: 123,
+                  reason: { kind: "kv_bytes", map: "test.spresume" },
+                },
+              ],
+            };
+          },
+        },
+      };
+      return ledger(connection as unknown as Parameters<typeof ledger>[0], 5);
+    };
+    const poll = () =>
+      autoSync(claim, read, async (rows) => {
+        const r = await db.query(
+          "insert into sp_ledger select seq,amount,skill from jsonb_to_recordset($1::jsonb) as t(seq bigint,amount bigint,skill text) on conflict(seq) do nothing returning seq",
+          [JSON.stringify(rows)],
+        );
+        return r.rows.length;
+      });
+    await Promise.all([poll(), poll(), poll()]);
+    assert.equal(runs, 1);
+    const total = async () =>
+      (
+        await db.query<{ n: number }>(
+          "select (stats->>'credits')::float8 n from sp_totals",
+        )
+      ).rows[0].n;
+    assert.equal(await total(), 0);
+    for (let i = 0; i < 2; i++) {
+      await db.exec(
+        "update sp_sync set next_run = now() - interval '1 second'",
+      );
+      await poll();
+      assert.equal(await total(), 0.000123);
+    }
+    assert.equal(runs, 3);
+  } finally {
+    await db.close();
+  }
+});
+
+test("a ledger outage does not write charges or reject the background task", async () => {
+  let wrote = false;
+  await autoSync(
+    async () => true,
+    async () => {
+      throw Error("offline");
+    },
+    async () => {
+      wrote = true;
+      return 0;
+    },
+  );
+  assert.equal(wrote, false);
+});
