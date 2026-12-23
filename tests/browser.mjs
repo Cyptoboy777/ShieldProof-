@@ -31,6 +31,15 @@ const shot = async (name) => {
 try {
   await page.goto(origin, { waitUntil: "networkidle" });
   await shot("desktop");
+  await page.locator(".stage[data-renderer]").waitFor();
+  const renderer = await page.locator(".stage").getAttribute("data-renderer");
+  assert.ok(["webgl", "fallback"].includes(renderer));
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+
   await page.locator(".shield-scene[data-scroll-progress]").waitFor();
   await page.evaluate(() => window.scrollTo({ top: 240, behavior: "instant" }));
   await page.waitForFunction(
@@ -115,14 +124,20 @@ try {
   await page.getByText(/Auto-renewal/).waitFor();
   await click("Dev Secret Blocker");
   assert.match(await page.locator(".document").innerText(), /JWT:/);
+  assert.match(await page.locator(".demo-rows").innerText(), /SP:JWT:/);
   await click("Plugin / API");
   await page.locator("pre").waitFor();
   await click("Plugin / API");
   await click("Resume Shield");
+  assert.match(await page.locator(".demo-rows").innerText(), /SP:PHONE:/);
   await click("New document");
   const email = "private-marker-167@example.test";
   await page.locator("textarea").fill("Email: " + email + "\\nSalary: $80,000");
   assert.match(await page.locator(".scan-widgets").innerText(), /EMAIL/);
+  assert.doesNotMatch(
+    await page.locator(".demo-rows").innerText(),
+    /private-marker/,
+  );
   const category = page.getByRole("button", { name: "EMAIL 1" });
   await category.click();
   assert.equal(await category.getAttribute("aria-pressed"), "true");
@@ -166,6 +181,15 @@ try {
   await click("This tab");
   await page.getByText("Resume Shield").first().waitFor();
   assert.equal(await page.locator(".metrics strong").nth(2).innerText(), "1");
+  const totals = await page.locator(".metrics").innerText();
+  await click("Percent");
+  assert.match(await page.locator(".category").first().innerText(), /50%/);
+  await click("Count");
+  const filter = page.getByLabel("Filter recent audits by skill");
+  await filter.selectOption("contract-guard");
+  await page.getByText("No recent audits for this skill.").waitFor();
+  assert.equal(await page.locator(".metrics").innerText(), totals);
+  await filter.selectOption("");
   await shot("analytics");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Scanner" }).click();
@@ -221,6 +245,34 @@ try {
   );
   assert.match(await page.locator(".document").innerText(), /EMAIL:/);
   assert.ok(!trace.join("").includes("private-marker"));
+  // With no WebGL, both the scene controls and the scanner stay usable.
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, options) {
+      if (kind.startsWith("webgl")) return null;
+      return get.call(this, kind, options);
+    };
+  });
+  await page.goto(origin + "/?skill=contract-guard");
+  await page.locator('.stage[data-renderer="fallback"] .crest').waitFor();
+  await page
+    .locator(".demo-rows")
+    .getByText(/SP:LEGAL:1/)
+    .waitFor();
+  await click("Before");
+  assert.match(
+    await page.locator(".demo-rows").innerText(),
+    /Example Works LLC/,
+  );
+  await page.setViewportSize({ width: 320, height: 765 });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await click("After masking");
+  await click("Run audit");
+  await page.getByText(/Sample only/).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "UI, mobile, samples, file extraction, tab history, share and network checks passed.",

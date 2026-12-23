@@ -21,9 +21,9 @@ Open [localhost:3000](http://localhost:3000). No credentials are needed for loca
 
 ## Motion and interaction
 
-The scanner's original layered shield is drawn from beveled 3D geometry with perspective projection in `app/shield-scene.tsx`. Scrolling rotates and separates the layers, mouse movement changes the viewpoint, and Before / After masking changes the illustrative scene. Animation is local, pauses off-screen, honors reduced motion and has an explicit pause control. The semantic scanner, sample links, audit results and Terminal 3 integration work with the animation disabled. The asset-free scene was inspired by the depth and interactivity of [MotionSites Bastion](https://motionsites.ai/design/sentinel-ai-hero) and [VeilGuard](https://www.motionsites.ai/design/veilguard-cta).
+The scanner uses a procedural WebGL shield in `app/shield-model.ts` with three beveled shells and a raised check. `app/shield-scene.tsx` drives the viewpoint and separation from scroll position and pointer input. Rendering stops when idle or off screen. An animated CSS crest takes over when WebGL is unavailable or its context is lost. The pause button and reduced-motion setting disable viewpoint changes. Before / After uses fields from the selected built-in sample only. The editor, audit flow and Terminal 3 integration work independently of this preview. The asset-free scene was inspired by the depth and interactivity of [MotionSites Bastion](https://motionsites.ai/design/sentinel-ai-hero) and [VeilGuard](https://www.motionsites.ai/design/veilguard-cta).
 
-The detection chips highlight the corresponding placeholders in the masked document. Analytics uses actual receipt and credit totals; no animated mock counts are sent to the server.
+The detection chips highlight the corresponding placeholders in the masked document. The analytics display can switch between counts and percentages. The skill filter applies only to the recent audit list and leaves receipt and credit totals unchanged.
 
 ## Architecture
 

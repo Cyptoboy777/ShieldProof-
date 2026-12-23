@@ -27,7 +27,7 @@ import { skills } from "@/lib/skills";
 import { limit, shield, type Kind } from "@/lib/shield";
 import { audit, extract, copy, logLocal } from "@/lib/browser";
 import { Header } from "./header";
-import { LiveDemo, Marquee } from "./fx";
+import { LiveDemo } from "./fx";
 const icons = [FileUser, FileSignature, Terminal];
 const examples = skills.map((s) => s.sample);
 export default function Home() {
@@ -112,6 +112,7 @@ export default function Home() {
     setBusy("Reading locally…");
     try {
       edit(await extract(file));
+      document.getElementById("workspace")?.scrollIntoView();
       setBlur(true);
     } catch (e) {
       setNote(
@@ -292,60 +293,56 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
         </button>
       </Header>
       <main className="frame">
-        <div className="hero">
-          <div>
-            <div className="eyebrow">
-              <LockKeyhole /> LOCAL-FIRST PRIVACY
-            </div>
-            <h1>
-              Keep what’s private.
-              <br />
-              <span className="shine">Share what matters.</span>
-            </h1>
-            <p>
-              Meet your document firewall. Detect and mask sensitive details on
-              your device before sharing with AI.
-            </p>
-            <div className="hero-cta">
-              <a className="primary" href="#workspace">
-                <ScanLine /> Open scanner <ArrowRight />
-              </a>
+        <section className="intro" aria-labelledby="intro-title">
+          <div className="hero">
+            <div className="intro-copy">
+              <div className="eyebrow">
+                <LockKeyhole /> On-device privacy
+              </div>
+              <h1 id="intro-title">
+                Share with AI.
+                <br />
+                <span className="shine">Keep it private.</span>
+              </h1>
+              <p>
+                Mask personal details in résumés, contracts and code before you
+                paste them into AI.
+              </p>
+              <div className="hero-cta">
+                <a className="primary" href="#workspace">
+                  Open scanner <ArrowRight />
+                </a>
+                <button
+                  className="hero-upload"
+                  disabled={!!busy}
+                  onClick={() => upload.current?.click()}
+                >
+                  <Upload />
+                  Upload file
+                </button>
+              </div>
               <span className="hero-caption">
-                <span className="dot" /> No account needed
+                <span className="dot" /> No sign-in needed
               </span>
             </div>
+            <LiveDemo selected={selected} />
           </div>
-          <LiveDemo />
-        </div>
-        <Marquee />
+        </section>
         <section
           id="workspace"
           className="workspace-heading"
           aria-label="Scanner workspace"
         >
-          <div>
-            <h2>Privacy workspace</h2>
-            <p>
-              Choose an agent skill, paste or upload, then review the masked
-              output.
-            </p>
-          </div>
-          <span className="workspace-status">
-            <span className="dot" /> Scan active locally
-          </span>
-        </section>
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <h2 className="label">Agent skill</h2>
+          <h2>Privacy scanner</h2>
           <button
             className="plugin"
             aria-expanded={api}
             onClick={() => showApi(!api)}
           >
-            <Plug />
-            Plugin / API
+            <Plug /> Plugin / API{" "}
             <ChevronDown className={api ? "rotate-180" : ""} />
           </button>
-        </div>
+        </section>
         {api && (
           <section className="panel box mb-4">
             <div className="flex justify-between items-center gap-2">

@@ -11,7 +11,7 @@ Current salary: $92,000
 
 Experience
 • Responsible for onboarding and support.
-• Redesigned checkout, cutting drop-off by 24%.
+• Redesigned onboarding, cutting drop-off by 24%.
 
 Skills
 Figma, prototyping, accessibility`,

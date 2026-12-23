@@ -18,7 +18,10 @@ export function Header({
           </span>
         </Link>
         <nav className="flex gap-6">
-          <Link aria-current={analytics ? undefined : "page"} href="/">
+          <Link
+            aria-current={analytics ? undefined : "page"}
+            href={analytics ? "/#workspace" : "#workspace"}
+          >
             <ScanLine />
             Scanner
           </Link>

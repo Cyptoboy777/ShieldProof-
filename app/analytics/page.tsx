@@ -27,6 +27,8 @@ export default function Analytics() {
   const [live, setLive] = useState<Stats>();
   const [local, setLocal] = useState(empty());
   const [privateView, toggle] = useState(false);
+  const [filter, setFilter] = useState("");
+  const [percent, setPercent] = useState(false);
   const [failed, fail] = useState(false);
   const [copied, msg] = useState("Copy public link");
   useEffect(() => {
@@ -57,6 +59,9 @@ export default function Analytics() {
   }, []);
   const data = privateView ? local : live || empty();
   const total = Object.values(data.counts).reduce((sum, n) => sum + n, 0);
+  const recent = filter
+    ? data.recent.filter((row) => row.skill === filter)
+    : data.recent;
   const loading = !privateView && !live;
   const unavailable = !privateView && (loading || data.network === "local");
   return (
@@ -185,22 +190,42 @@ export default function Analytics() {
         )}
         <div className="split">
           <section className="panel box">
-            <h2>
-              <ShieldCheck />
-              Masked items
-            </h2>
+            <div className="analytics-tools">
+              <h2>
+                <ShieldCheck />
+                Masked items
+              </h2>
+              <div role="group" aria-label="Show masked items as">
+                <button
+                  aria-pressed={!percent}
+                  onClick={() => setPercent(false)}
+                >
+                  Count
+                </button>
+                <button aria-pressed={percent} onClick={() => setPercent(true)}>
+                  Percent
+                </button>
+              </div>
+            </div>
             {categories.map(([label, keys]) => {
               const n = keys.reduce((s, k) => s + (data.counts[k] || 0), 0);
+              const share = total ? (100 * n) / total : 0;
               return (
                 <div className="category" key={label}>
                   <div className="flex justify-between">
                     <span>{label}</span>
-                    <b>{unavailable ? "—" : fmt(n)}</b>
+                    <b>
+                      {unavailable
+                        ? "—"
+                        : percent
+                          ? share.toLocaleString("en-US", {
+                              maximumFractionDigits: 1,
+                            }) + "%"
+                          : fmt(n)}
+                    </b>
                   </div>
                   <div className="track">
-                    <div
-                      style={{ width: (total ? (100 * n) / total : 0) + "%" }}
-                    />
+                    <div style={{ width: share + "%" }} />
                   </div>
                 </div>
               );
@@ -232,11 +257,23 @@ export default function Analytics() {
           </section>
         </div>
         <section className="panel box">
-          <div className="flex justify-between items-center">
+          <div className="analytics-tools">
             <h2>
               <Clock3 />
               Recent audits
             </h2>
+            <select
+              aria-label="Filter recent audits by skill"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="">All skills</option>
+              {skills.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
             {privateView && (
               <button
                 className="link"
@@ -258,7 +295,7 @@ export default function Analytics() {
               </tr>
             </thead>
             <tbody>
-              {data.recent.map((row, i) => (
+              {recent.map((row, i) => (
                 <tr key={i}>
                   <td>
                     {new Date(row.at)
@@ -272,17 +309,19 @@ export default function Analytics() {
               ))}
             </tbody>
           </table>
-          {!data.recent.length && (
+          {!recent.length && (
             <p className="text-center">
               {loading
                 ? failed
                   ? "Data unavailable"
                   : "Loading…"
-                : privateView
-                  ? "Run an audit on your own document to see activity here."
-                  : unavailable
-                    ? "Public activity is unavailable."
-                    : "No verified receipts yet."}
+                : filter && data.recent.length
+                  ? "No recent audits for this skill."
+                  : privateView
+                    ? "Run an audit on your own document to see activity here."
+                    : unavailable
+                      ? "Public activity is unavailable."
+                      : "No verified receipts yet."}
             </p>
           )}
         </section>
