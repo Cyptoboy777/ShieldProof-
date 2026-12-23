@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { signIn } from "@/lib/wallet-browser";
 import { skills } from "@/lib/skills";
-import { limit, shield } from "@/lib/shield";
+import { limit, shield, type Kind } from "@/lib/shield";
 import { audit, extract, copy, logLocal } from "@/lib/browser";
 import { Header } from "./header";
 import { LiveDemo, Marquee } from "./fx";
@@ -57,6 +57,8 @@ export default function Home() {
   const [waiting, setWaiting] = useState(false);
   const [secret, setSecret] = useState("");
   const [api, showApi] = useState(false);
+  const [highlight, setHighlight] = useState<Kind | undefined>();
+  const output = useRef<HTMLDivElement>(null);
   const scan = useMemo(() => shield(text), [text]);
   const ready = !!text.trim();
   useEffect(() => {
@@ -96,6 +98,7 @@ export default function Home() {
       return;
     }
     setText(value);
+    setHighlight(undefined);
     setReport(undefined);
     setNote("");
   }
@@ -229,7 +232,9 @@ export default function Home() {
       requestAnimationFrame(() =>
         result.current?.scrollIntoView({
           block: "nearest",
-          behavior: "smooth",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
         }),
       );
     } finally {
@@ -239,6 +244,30 @@ export default function Home() {
   const curl = `curl -fsSL "${origin}/api/plugin/redact?client=node" -o shieldproof.mjs
 node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
   const skillLink = origin + "/?skill=" + skill.id;
+  function focusCategory(kind: Kind) {
+    if (kind === highlight) {
+      setHighlight(undefined);
+      return;
+    }
+    setHighlight(kind);
+    const target = output.current?.querySelector<HTMLElement>(
+      'mark[data-kind="' + kind + '"]',
+    );
+    if (target && output.current) {
+      const box = output.current;
+      const top =
+        target.getBoundingClientRect().top -
+        box.getBoundingClientRect().top +
+        box.scrollTop -
+        box.clientHeight / 3;
+      box.scrollTo({
+        top: Math.max(0, top),
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+    }
+  }
   const metered = connected && config?.receipts && !sample;
   function openSession() {
     setError("");
@@ -266,8 +295,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
         <div className="hero">
           <div>
             <div className="eyebrow">
-              <LockKeyhole />
-              PRIVATE WORKSPACE
+              <LockKeyhole /> LOCAL-FIRST PRIVACY
             </div>
             <h1>
               Keep what’s private.
@@ -296,7 +324,6 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
           aria-label="Scanner workspace"
         >
           <div>
-            <div className="label">01 / SCANNER</div>
             <h2>Privacy workspace</h2>
             <p>
               Choose an agent skill, paste or upload, then review the masked
@@ -423,7 +450,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             )}
           </div>
         </div>
-        <div className="editors">
+        <div className="editors" data-busy={busy === "Auditing…"}>
           <section className="panel editor">
             <div className="bar">
               <h2>
@@ -486,7 +513,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             <div className="bar">
               <h2>
                 <ShieldCheck />
-                AI-safe output
+                Masked output
               </h2>
               <button
                 className="link"
@@ -497,11 +524,22 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                 Copy
               </button>
             </div>
-            <div className="document" tabIndex={0} aria-label="Redacted output">
+            <div
+              className="document"
+              ref={output}
+              tabIndex={0}
+              aria-label="Redacted output"
+              data-highlight={highlight || ""}
+            >
               {ready ? (
                 scan.parts.map((p, i) =>
                   p.kind ? (
-                    <mark key={i} title={p.kind}>
+                    <mark
+                      key={i}
+                      title={p.kind}
+                      data-kind={p.kind}
+                      data-selected={p.kind === highlight}
+                    >
                       {p.text}
                     </mark>
                   ) : (
@@ -544,9 +582,15 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               {Object.entries(scan.counts)
                 .filter(([, n]) => n > 0)
                 .map(([key, n]) => (
-                  <span key={key}>
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={highlight === key}
+                    onClick={() => focusCategory(key as Kind)}
+                    title={"Highlight " + key + " in masked output"}
+                  >
                     {key} <b>{n}</b>
-                  </span>
+                  </button>
                 ))}
               {!scan.total && (
                 <small>
@@ -604,7 +648,11 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
           </button>
         </div>
         {report && (
-          <section className="panel box mt-4" ref={result} aria-live="polite">
+          <section
+            className="panel box audit-result mt-4"
+            ref={result}
+            aria-live="polite"
+          >
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2>
                 <ShieldCheck />

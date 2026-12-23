@@ -19,6 +19,12 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). No credentials are needed for local mode. Select a skill to switch samples. Choose **New document** to replace the sample. **Blurred** reveals the input. **Run audit** checks the current text. **Share score** opens a draft tagged @terminal3io with only the pre-mask score, skill link and generic copy.
 
+## Motion and interaction
+
+The scanner's original layered shield is drawn from beveled 3D geometry with perspective projection in `app/shield-scene.tsx`. Scrolling rotates and separates the layers, mouse movement changes the viewpoint, and Before / After masking changes the illustrative scene. Animation is local, pauses off-screen, honors reduced motion and has an explicit pause control. The semantic scanner, sample links, audit results and Terminal 3 integration work with the animation disabled. The asset-free scene was inspired by the depth and interactivity of [MotionSites Bastion](https://motionsites.ai/design/sentinel-ai-hero) and [VeilGuard](https://www.motionsites.ai/design/veilguard-cta).
+
+The detection chips highlight the corresponding placeholders in the masked document. Analytics uses actual receipt and credit totals; no animated mock counts are sent to the server.
+
 ## Architecture
 
 | Skill | Local checks | Private receipt map |

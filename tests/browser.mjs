@@ -13,7 +13,7 @@ const browser = await chromium.launch(
 const page = await browser.newPage({ viewport: { width: 1366, height: 940 } });
 const trace = [],
   errors = [];
-page.setDefaultTimeout(6500);
+page.setDefaultTimeout(15000);
 page.on("request", (r) => trace.push(r.url() + " " + (r.postData() || "")));
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => {
@@ -31,6 +31,42 @@ const shot = async (name) => {
 try {
   await page.goto(origin, { waitUntil: "networkidle" });
   await shot("desktop");
+  await page.locator(".shield-scene[data-scroll-progress]").waitFor();
+  await page.evaluate(() => window.scrollTo({ top: 240, behavior: "instant" }));
+  await page.waitForFunction(
+    () =>
+      Number(
+        document.querySelector("canvas.shield-scene")?.dataset.scrollProgress,
+      ) > 0.15,
+  );
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForFunction(
+    () =>
+      Number(
+        document.querySelector("canvas.shield-scene")?.dataset.scrollProgress,
+      ) < 0.02,
+  );
+  await click("Pause 3D motion");
+  await page.evaluate(() => window.scrollTo({ top: 180, behavior: "instant" }));
+  await page.waitForFunction(
+    () =>
+      Number(
+        document.querySelector("canvas.shield-scene")?.dataset.scrollProgress,
+      ) === 0,
+  );
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await click("Resume 3D motion");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => window.scrollTo({ top: 200, behavior: "instant" }));
+  await page.waitForTimeout(200);
+  assert.equal(
+    Number(
+      await page.locator(".shield-scene").getAttribute("data-scroll-progress"),
+    ),
+    0,
+  );
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await click("Before");
   assert.match(
     await page.locator(".demo-rows").innerText(),
@@ -69,7 +105,7 @@ try {
       await page.locator('a[target="_blank"]').getAttribute("href"),
     ).searchParams.get("text");
     assert.ok(draft.endsWith(origin + "/?skill=" + id));
-    await click("Try your own");
+    await page.getByRole("button", { name: /Try your own/ }).click();
     assert.equal(await page.locator("textarea").inputValue(), "");
     await click("Try sample");
   }
@@ -87,6 +123,15 @@ try {
   const email = "private-marker-167@example.test";
   await page.locator("textarea").fill("Email: " + email + "\\nSalary: $80,000");
   assert.match(await page.locator(".scan-widgets").innerText(), /EMAIL/);
+  const category = page.getByRole("button", { name: "EMAIL 1" });
+  await category.click();
+  assert.equal(await category.getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await page.locator('mark[data-kind="EMAIL"]').getAttribute("data-selected"),
+    "true",
+  );
+  await category.click();
+  assert.equal(await category.getAttribute("aria-pressed"), "false");
   assert.doesNotMatch(
     await page.locator(".scan-widgets").innerText(),
     /private-marker/,

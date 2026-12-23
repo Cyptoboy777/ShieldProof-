@@ -1,10 +1,13 @@
 "use client";
 import { useId, useState } from "react";
+import { ShieldScene } from "./shield-scene";
 import {
   ArrowRight,
   Check,
   Fingerprint,
   LockKeyhole,
+  Pause,
+  Play,
   ScanLine,
   ShieldCheck,
 } from "lucide-react";
@@ -20,10 +23,10 @@ export function Logo({ className = "logo" }: { className?: string }) {
         </linearGradient>
       </defs>
       <path
-        d="M24 2 44 13v14L24 46 4 27V13Z"
-        fill="#142a26"
+        d="M24 3 43 12v13q0 11-19 20Q5 36 5 25V12Z"
+        fill="#112b25"
         stroke={`url(#${id})`}
-        strokeWidth="1.7"
+        strokeWidth="2"
       />
       <path d="M14 16h20v5H14zm0 8h12v5H14z" fill={`url(#${id})`} />
       <path
@@ -56,49 +59,32 @@ const rows = [
 /** Interactive illustration using only fictional, hard-coded data. */
 export function LiveDemo() {
   const [masked, setMasked] = useState(true);
+  const [paused, setPaused] = useState(false);
   return (
-    <div
-      className="demo"
-      onPointerMove={(e) => {
-        if (e.pointerType !== "mouse") return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        e.currentTarget.style.setProperty(
-          "--rx",
-          `${(0.5 - (e.clientY - rect.top) / rect.height) * 8}deg`,
-        );
-        e.currentTarget.style.setProperty(
-          "--ry",
-          `${((e.clientX - rect.left) / rect.width - 0.5) * 8}deg`,
-        );
-      }}
-      onPointerLeave={(e) => {
-        e.currentTarget.style.setProperty("--rx", "0deg");
-        e.currentTarget.style.setProperty("--ry", "0deg");
-      }}
-    >
-      <div className="radar-scene" aria-hidden="true">
-        <div className="radar-ring ring-1" />
-        <div className="radar-ring ring-2" />
-        <div className="radar-ring ring-3" />
-        <div className="radar-sweep" />
-        <div className="radar-cross" />
-        <div className="radar-orbit">
+    <div className="demo" data-masked={masked}>
+      <div className="scene-label">
+        <span>
+          <span className="dot" /> Interactive preview
+        </span>
+        <span>Sample data</span>
+      </div>
+      <ShieldScene masked={masked} paused={paused} />
+      <div className="scene-controls">
+        <span>Scroll to rotate</span>
+        <div className="scene-progress" aria-hidden="true">
           <i />
         </div>
-        <div className="radar-core">
-          <Logo className="radar-logo" />
-        </div>
-        <span className="radar-label radar-top">01 / INPUT</span>
-        <span className="radar-label radar-bottom">02 / FILTER</span>
-        <span className="radar-ping" />
+        <button
+          className="motion-toggle"
+          type="button"
+          aria-pressed={paused}
+          aria-label={paused ? "Resume 3D motion" : "Pause 3D motion"}
+          onClick={() => setPaused((v) => !v)}
+        >
+          {paused ? <Play /> : <Pause />}
+        </button>
       </div>
       <div className="demo-console">
-        <div className="demo-top">
-          <span className="demo-status">
-            <span className="dot" /> SANDBOX MODE
-          </span>
-          <span>FICTIONAL DATA</span>
-        </div>
         <div className="demo-tabs" role="group" aria-label="Illustration view">
           <button
             type="button"
@@ -116,9 +102,8 @@ export function LiveDemo() {
           </button>
         </div>
         <div className="demo-rows" aria-live="polite">
-          {rows.map(([raw, safe], i) => (
+          {rows.map(([raw, safe]) => (
             <div className="demo-row" key={safe}>
-              <span className="index">0{i + 1}</span>
               <span
                 key={masked ? safe : raw}
                 className={masked ? "safe" : "raw"}
@@ -134,7 +119,6 @@ export function LiveDemo() {
           <span>
             {masked ? "3 sensitive fields hidden" : "3 example fields exposed"}
           </span>
-          <span className="demo-live">PREVIEW</span>
         </div>
       </div>
     </div>
