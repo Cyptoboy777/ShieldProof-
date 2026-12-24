@@ -212,3 +212,37 @@ for (const token of ['"test-route-16"', "test-route-16"]) {
     },
   );
 }
+
+test("vault login can resolve the SDK tenant contract and only that version lookup", async (t) => {
+  const { NextRequest } = await import("next/server");
+  const { GET } = await import("../app/api/vault/tee/[...path]/route");
+  const { getContractVersion } = await import("@terminal3/t3n-sdk");
+  const base = "https://shieldproof.test/api/vault/tee";
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    requests.push(url);
+    return Response.json({
+      name: "tee:tenant/contracts",
+      current_version: "1.24.0",
+    });
+  });
+  const version = await getContractVersion(
+    base,
+    "tee:tenant/contracts",
+    async (url) => GET(new NextRequest(String(url))),
+  );
+  assert.equal(version, "1.24.0");
+  for (const suffix of [
+    "?name=other",
+    "?name=tee%3Atenant%2Fcontracts&name=other",
+    "",
+  ]) {
+    const res = await GET(
+      new NextRequest(base + "/api/contracts/current" + suffix),
+    );
+    assert.equal(res.status, 404);
+  }
+  assert.deepEqual(requests, [
+    "https://cn-api.sg.testnet.t3n.terminal3.io/api/contracts/current?name=tee%3Atenant%2Fcontracts",
+  ]);
+});

@@ -45,6 +45,12 @@ async function relay(req: NextRequest) {
     if (!size || size > 2 * 1024 * 1024) return fail(413);
   } else if (
     !(path === "/status" && (search === "" || search === "?attestation=1")) &&
+    // TenantClient resolves this version before it can check the account,
+    // inventory the vault, or register its maps.
+    !(
+      path === "/api/contracts/current" &&
+      search === "?name=tee%3Atenant%2Fcontracts"
+    ) &&
     !(path === "/api/trust-manifest" && !search)
   )
     return fail(404);
