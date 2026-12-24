@@ -45,7 +45,10 @@ try {
   }
   export class TenantClient {
     canonicalName(){return name}
-    tenant={me:async()=>({status:"active"})};
+    tenant={me:async()=>{
+      if (trace.unfunded) throw Error("InsufficientCredit (test fixture)");
+      return {status:"active"};
+    }};
     contracts={
       list:()=>trace.setup?[name]:[],
       versions:()=>[{name,status:"active",version:"${manifest.version}",wasm_sha256:"${manifest.sha256}"}],
@@ -138,6 +141,19 @@ try {
     ),
     true,
   );
+  await page.locator(".v-send button.link").click();
+  await btn("Review for vault").click();
+  await btn("Connect T3").click();
+  await page.evaluate(() => {
+    window.vaultTest.unfunded = true;
+  });
+  await btn("Sign in with wallet").click();
+  await page
+    .getByText(/Signed in to T3. This account needs more test credits/)
+    .waitFor();
+  assert.equal(await setup.count(), 0);
+  assert.equal(await seal.count(), 0);
+  assert.equal((await trace()).writes.length, 1);
   assert.deepEqual(errors, []);
   assert.equal(
     requests.some((r) => /\/api\/|Maya|Example Labs|Example Person/.test(r)),

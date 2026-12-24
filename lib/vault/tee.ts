@@ -15,6 +15,8 @@ type Destination = Pick<Vault, "name"> & {
     maps: Pick<TenantClient["maps"], "getStatus">;
   };
 };
+export class VaultCreditRequired extends Error {}
+
 export async function connect() {
   const path = "/vault-assets/t3.mjs";
   const sdk: SDK = await import(/* webpackIgnore: true */ path);
@@ -64,7 +66,14 @@ export async function connect() {
       baseUrl,
       tenantDid: did,
     });
-    const me = (await tenant.tenant.me()) as { status?: string } | null;
+    const me = (await tenant.tenant.me().catch((error: unknown) => {
+      if (
+        error instanceof Error &&
+        /\bInsufficientCredit\b/.test(error.message)
+      )
+        throw new VaultCreditRequired();
+      throw error;
+    })) as { status?: string } | null;
     if (!me || (me.status !== undefined && me.status !== "active"))
       throw Error("Active developer account required");
     return { client, tenant, did, name: tenant.canonicalName(manifest.tail) };

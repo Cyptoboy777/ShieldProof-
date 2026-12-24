@@ -19,6 +19,7 @@ import {
   inspect,
   seal,
   setup,
+  VaultCreditRequired,
   type Account,
   type Login,
 } from "@/lib/vault/tee";
@@ -70,9 +71,13 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
     try {
       const next = await action();
       if (!closed.current) setStage(next);
-    } catch {
+    } catch (error) {
       if (!closed.current) {
-        setError(failure);
+        setError(
+          error instanceof VaultCreditRequired
+            ? "Signed in to T3. This account needs more test credits to open the vault. Use the email linked to your T3 developer account. No document was sent."
+            : failure,
+        );
         setStage("stopped");
       }
     } finally {

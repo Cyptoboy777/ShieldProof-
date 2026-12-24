@@ -165,3 +165,50 @@ test("SDK registration preserves the multipart boundary and only T3 transport he
   assert.equal(f.mock.callCount(), 1);
   assert.equal(result.result, "ack");
 });
+
+for (const token of ['"test-route-16"', "test-route-16"]) {
+  test(
+    "T3 routing survives the handshake and next RPC with " +
+      (token.startsWith('"') ? "quoted" : "plain") +
+      " GCLB",
+    async (t) => {
+      const { NextRequest } = await import("next/server");
+      const { POST } = await import("../app/api/vault/tee/[...path]/route");
+      const url = "https://shieldproof.test/api/vault/tee/api/rpc";
+      const call = (cookie: string) =>
+        POST(
+          new NextRequest(url, {
+            method: "POST",
+            headers: {
+              "sec-fetch-site": "same-origin",
+              "content-type": "application/json",
+              "content-length": "2",
+              cookie,
+            },
+            body: "{}",
+          }),
+        );
+      const forwarded: (string | null)[] = [];
+      t.mock.method(
+        globalThis,
+        "fetch",
+        async (_url: string, init: RequestInit) => {
+          forwarded.push(new Headers(init.headers).get("cookie"));
+          const headers = new Headers();
+          headers.append("set-cookie", "GCLB=" + token + "; Path=/; HttpOnly");
+          headers.append("set-cookie", "other=unused; Path=/");
+          return Response.json({}, { headers });
+        },
+      );
+      const response = await call("irrelevant=test");
+      const set = response.headers.getSetCookie();
+      assert.equal(set.length, 1);
+      assert.match(
+        set[0],
+        /^sp_t3_node=.+; Path=\/api\/vault\/tee; Max-Age=900; Secure; HttpOnly; SameSite=Strict$/,
+      );
+      await call("irrelevant=test; " + set[0].split(";")[0]);
+      assert.deepEqual(forwarded, [null, "GCLB=" + token]);
+    },
+  );
+}

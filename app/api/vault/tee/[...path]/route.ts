@@ -5,6 +5,9 @@ export const maxDuration = 45;
 // Only the T3 session identifier and load-balancer affinity may cross the relay.
 const node = "https://cn-api.sg.testnet.t3n.terminal3.io";
 const prefix = "/api/vault/tee";
+// T3's load balancer can quote its routing token. Keep the exact wire
+// representation so the handshake and authenticated RPCs reach the same node.
+const affinity = /^(?:"[a-zA-Z0-9_.~=-]{1,512}"|[a-zA-Z0-9_.~=-]{1,512})$/;
 const fail = (status: number) =>
   new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 async function relay(req: NextRequest) {
@@ -47,8 +50,7 @@ async function relay(req: NextRequest) {
     return fail(404);
   const headers = new Headers({ accept: "application/json" });
   const sticky = req.cookies.get("sp_t3_node")?.value;
-  if (sticky && /^[a-zA-Z0-9_.~=-]{1,512}$/.test(sticky))
-    headers.set("cookie", "GCLB=" + sticky);
+  if (sticky && affinity.test(sticky)) headers.set("cookie", "GCLB=" + sticky);
   if (rpc) {
     headers.set("content-type", contentType);
     const session = req.headers.get("session-id");
@@ -71,11 +73,13 @@ async function relay(req: NextRequest) {
     const session = response.headers.get("session-id");
     if (session && rpc) out.set("session-id", session);
     for (const cookie of response.headers.getSetCookie()) {
-      const value = cookie.match(/^GCLB=([a-zA-Z0-9_.~=-]{1,512});/i)?.[1];
-      if (value)
+      const value = cookie.match(/^GCLB=([^;]+)/i)?.[1];
+      // NextRequest.cookies decodes this once on the return trip. Never
+      // propagate unrelated cookies or the upstream cookie attributes.
+      if (value && affinity.test(value))
         out.append(
           "Set-Cookie",
-          `sp_t3_node=${value}; Path=${prefix}; Max-Age=900; Secure; HttpOnly; SameSite=Strict`,
+          `sp_t3_node=${encodeURIComponent(value)}; Path=${prefix}; Max-Age=900; Secure; HttpOnly; SameSite=Strict`,
         );
     }
     return new Response(response.body, {
