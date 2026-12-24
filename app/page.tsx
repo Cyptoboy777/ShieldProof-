@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Vault,
   Eye,
   EyeOff,
   Download,
@@ -20,6 +21,7 @@ import {
   ArrowUpRight,
   RotateCcw,
 } from "lucide-react";
+import { WalletNotice } from "./wallet-notice";
 import { signIn } from "@/lib/wallet-browser";
 import { isExample, skills } from "@/lib/skills";
 import { limit, shield, type Kind } from "@/lib/shield";
@@ -453,6 +455,24 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               </button>
             );
           })}
+          <button
+            type="button"
+            className="vault-launch"
+            disabled={!!busy}
+            onClick={() => {
+              window.open("/vault", "_blank", "noopener,noreferrer");
+            }}
+            aria-label="Private Document Vault (opens in new tab)"
+          >
+            <span className="icon">
+              <Vault />
+            </span>
+            <span className="skillname">
+              <b>Private Document Vault</b>
+              <small>Camera &amp; image OCR</small>
+            </span>
+            <ArrowUpRight aria-hidden="true" />
+          </button>
         </div>
         <div className="toolbar flex items-center justify-between gap-2 flex-wrap">
           <div className="flex gap-3 items-center">
@@ -892,6 +912,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
           </button>
         ) : config?.enabled ? (
           <>
+            <WalletNotice />
             <button
               className="primary"
               disabled={waiting}
@@ -900,9 +921,8 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               {waiting ? "Verifying…" : "Sign in with wallet"} <ArrowUpRight />
             </button>
             <p>
-              Sign a T3 {config.network} login message. The server authenticates
-              with T3 once and keeps a 15-minute ShieldProof session. No
-              transfer or wallet approval is needed.
+              T3 {config.network} · 15-minute session. No funds are transferred
+              and no token approvals are requested.
             </p>
             {sessionError && <p role="alert">{sessionError}</p>}
             <details>

@@ -1,12 +1,23 @@
 # ShieldProof
 
-A local document firewall for the [Terminal 3 Build+Scale Agent Micro Grant](https://dorahacks.io/hackathon/t3-build-scale-grant/detail). Paste text or open a TXT, MD or text-based PDF, inspect the detected values, and run a skill. The app never needs to upload document content, including redacted prose.
+A local document firewall for the [Terminal 3 Build+Scale Agent Micro Grant](https://dorahacks.io/hackathon/t3-build-scale-grant/detail). Paste text or open a TXT, MD or text-based PDF, inspect the detected values, and run a skill. The three text audits keep document content on the device. Private Document Vault adds local camera and image OCR with optional storage of individually approved fields.
 
 ### Try a sample in your browser
 
-[Resume Shield](https://shieldproof-five.vercel.app/?skill=resume-shield) · [Contract Guard](https://shieldproof-five.vercel.app/?skill=contract-guard) · [Dev Secret Blocker](https://shieldproof-five.vercel.app/?skill=dev-secret-blocker)
+[Resume Shield](https://shieldproof-five.vercel.app/?skill=resume-shield) · [Contract Guard](https://shieldproof-five.vercel.app/?skill=contract-guard) · [Dev Secret Blocker](https://shieldproof-five.vercel.app/?skill=dev-secret-blocker) · [Private Document Vault](https://shieldproof-five.vercel.app/vault)
 
 Choose **Audit sample** from the home page or **Run audit** in the scanner to see findings without signing in. Samples are excluded from public metrics. For a receipt on your own text, choose **Connect T3**, then **Run T3 audit**. Testnet credits may apply. Review the masked text before sharing it.
+
+## Private Document Vault
+
+Open `/vault` in a secure context (HTTPS or localhost). Use the camera, select a JPEG, PNG or WebP up to 10 MB, or try the synthetic payslip. Tesseract reads English text in a browser worker using same-origin assets. The camera stops after capture. The photo and raw transcript stay in the tab. Scans need no account, and the built-in sample cannot be sealed.
+
+1. Check the extracted fields. Edit or add rows as needed. Fields start unchecked and edits clear their selection. OCR does not prove the authenticity of a document.
+2. Review the selected values and connect to the attested Terminal 3 testnet enclave. Use the wallet or email linked to an active T3 developer account. Sign only the login message in the wallet. ShieldProof never requests or receives the wallet private key. Vault sign-in is independent of audit sign-in.
+3. The browser SDK uses a fixed same-origin relay to the testnet node. The relay forwards RPC traffic, including the contract registration binary, without using a ShieldProof tenant key. Account checks and contract calls may consume test credits. A missing vault requires explicit setup approval (approximately 1,100 credits per the [upstream setup guide](https://github.com/Terminal-3/private-doc-scanner/tree/6b121036b6bf6967e287deffc2d7cea6e273e6b1/starter)). Setup creates the pinned `doc-intake` contract and private `intake` and `config` maps under the signed-in user's tenant. Existing conflicts stop the flow.
+4. Separate consent sends only the reviewed fields, their source and validation flags, document type, timestamp and random reference to that vault. The account owner can read the stored values. Save the returned reference. If confirmation fails, check the reference in your T3 account before retrying. Clearing the tab does not remove a sealed record.
+
+Personal vault calls are excluded from ShieldProof's public audit metrics. The pinned Apache-2.0 contract, license and source attribution are in `vendor/t3/`. Install and build verify the binary before serving it. The browser checks it again before registration.
 
 ## Start locally
 
@@ -33,7 +44,7 @@ The detection chips highlight the corresponding placeholders in the masked docum
 | contract-guard | Renewal, indemnity, cancellation, liability, IP and dispute terms | spcontract |
 | dev-secret-blocker | Keys, JWTs, environment credentials, private keys and English recovery words | spsecret |
 
-All skills share every masking rule. `shield(text)` returns counts, marked parts and a masked string. `scan.rehydrate(scan.redacted)` restores the original locally. Only restore trusted output. `scan.dispose()` clears its token map. The UI never persists the map. The audit checks masked text and sends only built-in findings to the browser Prompt API when an on-device model is already available. Without a model the UI identifies the rules-only result. No cloud AI call or automatic model download.
+The three text audit skills share every masking rule. `shield(text)` returns counts, marked parts and a masked string. `scan.rehydrate(scan.redacted)` restores the original locally. Only restore trusted output. `scan.dispose()` clears its token map. The UI never persists the map. The audit checks masked text and sends only built-in findings to the browser Prompt API when an on-device model is already available. Without a model the UI identifies the rules-only result. No cloud AI call or automatic model download.
 
 Each contact or address match subtracts 5 score points, each secret 25 and other matches 10, floored at zero. A score of 100 means no rules matched. Review every output. Free-form names, addresses, non-English phrases, OCR, uncommon credentials and unusual PDF layouts can be missed. Limits are 5 MB, 60 PDF pages and 100,000 characters. Visual blur does not prevent access by browser extensions. No legal advice or ATS ranking is provided.
 
@@ -60,7 +71,7 @@ For an optional one-time balance check, run `node --env-file=.env.local --import
 
 **Evidence.** Public totals update every 15 seconds. Each completed non-sample app receipt counts once, even if a document is rescanned. DIDs count distinct verified credentials’ identities. Client-reported counts are not proof of document contents. Postgres uses a unique request ID and limits attempts to 20 per DID and 500 globally over 24 hours. Inspect uncertain writes before retrying. No automatic billing retries. The itemized total counts only confirmed outgoing charges for the dedicated maps and scoring contract. Each ledger sequence counts once, in units of 1/1,000,000 credit. Registration and validation are shown separately from skill usage. The three skill totals include their map storage and billed scoring attempts, including any failed attempts billed by T3. Tenant spending is not evidence of individual user spending. A write can show zero if charges have not posted or cannot be attributed. Each receipt checks the latest 200 charges. After a completed receipt, public analytics polls also trigger background reconciliation (up to 1,000 recent charges per run, at most once per five minutes across instances). Vercel Cron calls the same public endpoint daily at 02:00 UTC even when the dashboard is closed. No receipt is resubmitted. The first background run creates sp_sync if missing. If the runtime role cannot create tables, apply schema.sql with the database owner first. Check server logs for matched and inserted counts or a failed stage. These counts cover all three maps, and do not prove a specific receipt was charged. Manual sync reads up to 10,000. Historical charges in reused maps would distort results.
 
-**Privacy.** Local analytics uses tab session storage and can be cleared. Samples are excluded in the UI. Live storage contains event UUIDs, pseudonymous caller hashes, skills, counts, status and times. The T3 map holds only a random ID, version, skill and counts. The public log shows rounded minutes, skill and total items. Set a retention policy for your deployment. Hosting providers may retain request metadata.
+**Audit privacy.** Local analytics uses tab session storage and can be cleared. Samples are excluded in the UI. Live storage contains event UUIDs, pseudonymous caller hashes, skills, counts, status and times. The T3 map holds only a random ID, version, skill and counts. The public log shows rounded minutes, skill and total items. Set a retention policy for your deployment. Hosting providers may retain request metadata.
 
 ## Plugins
 
@@ -79,9 +90,9 @@ For an HTTP-only tool, set a separate random `SHIELD_BRIDGE_KEY` of at least 32 
 
 Import the folder as a Next.js project. Use Node 22.x, `npm ci` and `npm run build`. Install dev dependencies for the build. Postinstall generates the same-origin PDF assets and plugin clients. Deploy without credentials for a local demo or add the five server variables above for connected mode. Keep previews separate. Check hosting, database and T3 allowances before promising free operation.
 
-Run `npm test`, `npm run check` and `npm run build`. For browser checks start `npm run start -- -p 3281` with T3 disabled, install Chromium with `npx playwright install chromium` and run `npm run test:browser` in another terminal. Tests use fixtures and an embedded Postgres instance. Live provider checks require your own credentials.
+Run `npm test`, `npm run check` and `npm run build`. For browser checks start `npm run start -- -p 3281` with T3 disabled, install Chromium with `npx playwright install chromium` and run `npm run test:browser` in another terminal. Run `npm run test:vault` for local OCR and a simulated consent and sealing flow with API requests blocked. The audit tests use fixtures and an embedded Postgres instance. Live provider checks require your own credentials.
 
-For the judging demo, show the three skills, a redacted side-by-side comparison, one authorized receipt and the matching ledger record. Share the public analytics URL, repository, short demo and X post. Label testnet usage and synthetic examples clearly. Confirm the cutoff directly on DoraHacks.
+For the judging demo, show the vault sample, the three audit skills, a redacted side-by-side comparison, one authorized receipt and the matching ledger record. Share the public analytics URL, repository, short demo and X post. Label testnet usage and synthetic examples clearly. Confirm the cutoff directly on DoraHacks.
 
 ## Source tree
 

@@ -985,3 +985,75 @@ h2,
     font-size: 12px;
   }
 }
+
+/* Four independent skill choices. The vault opens its own camera-enabled page. */
+.skillset {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.skillset button {
+  padding: 15px 12px;
+  gap: 10px;
+}
+.skillset .icon,
+.skillset .radio {
+  flex-shrink: 0;
+}
+.skillset .vault-launch > .icon {
+  background: #30234a;
+  color: #c8afff;
+}
+.vault-launch > svg {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: #c8afff;
+}
+@media (max-width: 1190px) {
+  .skillset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .skillset {
+    gap: 8px;
+  }
+  .skillset button {
+    flex-direction: row;
+    text-align: left;
+    align-items: center;
+    padding: 12px 9px;
+    gap: 8px;
+  }
+  .skillset .skillname b {
+    max-width: none;
+  }
+  .vault-launch > svg,
+  .skillset .radio,
+  .skillset .skillname small {
+    display: none;
+  }
+}
+
+.wallet-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 14px;
+  margin: 16px 0 12px;
+  border: 1px solid #dfff702f;
+  background: #dfff7008;
+  border-radius: 13px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #e7f99e;
+}
+.wallet-notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.wallet-notice span {
+  display: block;
+  color: #d1cede;
+  margin-top: 3px;
+}
