@@ -78,7 +78,7 @@ export default function Analytics() {
         </button>
       </Header>
       <main className="frame dashboard">
-        <div className="hero">
+        <div className="hero hero-small">
           <div>
             <div className="eyebrow">
               <ChartNoAxesColumn />

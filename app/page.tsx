@@ -1,9 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  FileUser,
-  FileSignature,
-  Terminal,
   Eye,
   EyeOff,
   Upload,
@@ -26,8 +23,10 @@ import { signIn } from "@/lib/wallet-browser";
 import { skills } from "@/lib/skills";
 import { limit, shield } from "@/lib/shield";
 import { audit, extract, copy, logLocal } from "@/lib/browser";
-import { Header, Seal } from "./header";
-const icons = [FileUser, FileSignature, Terminal];
+import { Header } from "./header";
+import { ResumeGlyph, ContractGlyph, SecretGlyph } from "./logo";
+import { Lens, Reveal, Rosette, Story, Ticker } from "./motion";
+const icons = [ResumeGlyph, ContractGlyph, SecretGlyph];
 const examples = skills.map((s) => s.sample);
 export default function Home() {
   const [selected, select] = useState(0);
@@ -263,18 +262,29 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
       </Header>
       <main className="frame">
         <div className="hero">
-          <div>
-            <div className="eyebrow">
-              <LockKeyhole />
-              PRIVATE WORKSPACE
-            </div>
-            <h1>
-              Document firewall<span>.</span>
+          <div className="hero-copy">
+            <h1 aria-label="Check before you paste.">
+              {["Check", "before", "you", "paste."].map((w, i) => (
+                <span
+                  key={w}
+                  aria-hidden="true"
+                  style={{ animationDelay: i * 110 + "ms" }}
+                >
+                  {w}{" "}
+                </span>
+              ))}
             </h1>
-            <p>Hide sensitive details before sharing with AI.</p>
+            <p>
+              ShieldProof hides names, keys and salaries on your device, before
+              any AI sees them.
+            </p>
+            <a className="primary cta" href="#scanner">
+              Scan a document
+            </a>
           </div>
-          <Seal />
+          <Lens />
         </div>
+        <div id="scanner" />
         <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="label">Agent skill</h2>
           <button
@@ -465,7 +475,12 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                 Copy
               </button>
             </div>
-            <div className="document" tabIndex={0} aria-label="Redacted output">
+            <div
+              key={skill.id}
+              className="document"
+              tabIndex={0}
+              aria-label="Redacted output"
+            >
               {ready ? (
                 scan.parts.map((p, i) =>
                   p.kind ? (
@@ -490,19 +505,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
           </section>
         </div>
         <div className="actions panel">
-          <div className="score">
-            <svg viewBox="0 0 52 52" aria-hidden="true">
-              <circle cx="26" cy="26" r="22" />
-              <circle
-                cx="26"
-                cy="26"
-                r="22"
-                pathLength="100"
-                strokeDasharray={`${ready ? scan.score : 0} 100`}
-              />
-            </svg>
-            <b>{ready ? scan.score : "–"}</b>
-          </div>
+          <Rosette score={scan.score} idle={!ready} />
           <div className="grow">
             <b>Privacy score</b>
             <small>Before masking · out of 100</small>
@@ -591,6 +594,12 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             </div>
           </section>
         )}
+        <Reveal>
+          <Ticker />
+        </Reveal>
+      </main>
+      <Story />
+      <div className="frame">
         <footer>
           <LockKeyhole />
           {connected && config?.receipts && !sample
@@ -603,7 +612,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             {note}
           </div>
         )}
-      </main>
+      </div>
       <dialog
         onCancel={(e) => {
           if (waiting) e.preventDefault();
