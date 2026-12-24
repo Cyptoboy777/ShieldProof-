@@ -1,9 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  FileUser,
-  FileSignature,
-  Terminal,
   Eye,
   EyeOff,
   Upload,
@@ -28,7 +25,9 @@ import { limit, shield, type Kind } from "@/lib/shield";
 import { audit, extract, copy, logLocal } from "@/lib/browser";
 import { Header } from "./header";
 import { LiveDemo } from "./fx";
-const icons = [FileUser, FileSignature, Terminal];
+import { Lens } from "./lens";
+import { ResumeGlyph, ContractGlyph, SecretGlyph } from "./glyphs";
+const icons = [ResumeGlyph, ContractGlyph, SecretGlyph];
 const examples = skills.map((s) => s.sample);
 export default function Home() {
   const [selected, select] = useState(0);
@@ -327,6 +326,16 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             </div>
             <LiveDemo selected={selected} />
           </div>
+        </section>
+        <section className="lens-section" aria-labelledby="lens-title">
+          <div>
+            <h2 id="lens-title">See what gets hidden</h2>
+            <p>
+              Move the lens over this sample letter. Names, contacts, pay and
+              keys turn into redaction bars.
+            </p>
+          </div>
+          <Lens />
         </section>
         <section
           id="workspace"

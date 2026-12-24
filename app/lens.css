@@ -1,0 +1,124 @@
+.lens-section {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  padding: 30px 0 70px;
+}
+.lens-section h2 {
+  font-size: clamp(26px, 3.4vw, 40px);
+  letter-spacing: -0.03em;
+  margin-bottom: 12px;
+}
+.lens-section p {
+  color: var(--muted);
+  line-height: 1.65;
+  max-width: 38ch;
+}
+.lens {
+  --x: 45%;
+  --y: 45%;
+  --r: 105px;
+  perspective: 900px;
+  touch-action: pan-y;
+  cursor: crosshair;
+  min-width: 0;
+}
+.tilt {
+  position: relative;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 32px clamp(18px, 3vw, 36px);
+  border-radius: 6px 34px 6px 6px;
+  font:
+    15px "Geist Mono Variable",
+    monospace;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sheet strong {
+  font:
+    700 26px "Geist Variable",
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.sheet > span:not(.filler) {
+  display: grid;
+  grid-template-columns: 34% 1fr;
+}
+.sheet em,
+.bar-x {
+  justify-self: start;
+}
+.sheet em {
+  font-style: normal;
+  background: #ff7d8a26;
+  border-bottom: 2px solid #ff7d8a;
+}
+.sheet-raw {
+  background: #eefaf6;
+  color: #0b1c19;
+  box-shadow: 0 40px 80px -30px #79f6c655;
+}
+.sheet-safe {
+  position: absolute;
+  inset: 0;
+  background: #0b2420;
+  color: #d8f5ea;
+  clip-path: circle(var(--r) at var(--x) var(--y));
+}
+.bar-x {
+  font-style: normal;
+  font-size: 13px;
+  min-width: 14ch;
+  background: #020807;
+  color: var(--mint);
+  padding: 1px 8px;
+  border-radius: 2px;
+}
+.filler {
+  height: 8px;
+  flex-shrink: 0;
+  background: currentColor;
+  opacity: 0.14;
+  border-radius: 4px;
+}
+.filler.short {
+  width: 55%;
+}
+.ring {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 2px solid var(--mint);
+  box-shadow: 0 0 40px #79f6c655;
+  pointer-events: none;
+}
+@media (max-width: 850px) {
+  .lens-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding-bottom: 44px;
+  }
+  .lens {
+    --r: 82px;
+  }
+}
+@media (max-width: 720px) {
+  .sheet {
+    font-size: 12px;
+    gap: 12px;
+    padding: 24px 18px;
+  }
+  .bar-x {
+    font-size: 11px;
+  }
+}
