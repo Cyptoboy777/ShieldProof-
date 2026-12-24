@@ -12,7 +12,7 @@ function field(canvas: HTMLCanvasElement) {
   const w = canvas.width,
     h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "#58ffcc";
+  ctx.fillStyle = "#deff58";
   for (let j = 0; j < 45; j++) {
     const v = j / 44;
     for (let i = 0; i < 198; i++) {

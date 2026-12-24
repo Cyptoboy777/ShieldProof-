@@ -60,22 +60,22 @@
   border-bottom: 2px solid #ff7d8a;
 }
 .sheet-raw {
-  background: #eefaf6;
-  color: #0b1c19;
-  box-shadow: 0 40px 80px -30px #79f6c655;
+  background: #f0eefa;
+  color: #0e0b1c;
+  box-shadow: 0 40px 80px -30px #e2ff7055;
 }
 .sheet-safe {
   position: absolute;
   inset: 0;
-  background: #0b2420;
-  color: #d8f5ea;
+  background: #100b24;
+  color: #ddd8f5;
   clip-path: circle(var(--r) at var(--x) var(--y));
 }
 .bar-x {
   font-style: normal;
   font-size: 13px;
   min-width: 14ch;
-  background: #020807;
+  background: #030208;
   color: var(--mint);
   padding: 1px 8px;
   border-radius: 2px;
@@ -99,7 +99,7 @@
   translate: -50% -50%;
   border-radius: 50%;
   border: 2px solid var(--mint);
-  box-shadow: 0 0 40px #79f6c655;
+  box-shadow: 0 0 40px #e2ff7055;
   pointer-events: none;
 }
 @media (max-width: 850px) {

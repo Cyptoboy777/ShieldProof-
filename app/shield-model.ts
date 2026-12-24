@@ -227,8 +227,8 @@ void main(){
  float mat=vSurface.x;
  float radius=vSurface.z;
  float side=vSurface.y;
- vec3 mint=mix(vec3(.17,1.,.68),vec3(1.,.69,.37),state.x);
- vec3 ink=vec3(.012,.052,.054);
+ vec3 mint=mix(vec3(.85,1.,.25),vec3(1.,.69,.37),state.x);
+ vec3 ink=vec3(.035,.022,.09);
  if(mat>2.5&&mat<3.5)N=normalize(N+vec3(.19*p.x,.11*p.y,0.));
  vec3 r=reflect(-V,N);
  float fresnel=pow(max(0.,1.-abs(dot(N,V))),2.5);
@@ -237,8 +237,8 @@ void main(){
       +.8*strip(r.x-.33*r.y,-.75,.065,.11)+.95*strip(r.z,.1,.04,.16);
  float rim=strip(r.y+.12*r.z,.68,.038,.08)+strip(r.y+.35*r.x,-.61,.015,.045);
  float fill=.48+.45*sin(6.*r.x-3.*r.y+1.6*side+1.35*p.y);
- vec3 chrome=mix(vec3(.026,.08,.079),vec3(.25,.53,.46),fill)+
-              vec3(.72,.91,.88)*light+rim*.85+vec3(.12,.05,.018)*fresnel;
+ vec3 chrome=mix(vec3(.05,.035,.13),vec3(.38,.28,.82),fill)+
+              vec3(.82,.78,.98)*light+rim*.85+vec3(.12,.05,.018)*fresnel;
  float beam=exp(-abs(p.y-state.y)*38.);
  vec3 c;
  if(mat<.5){
@@ -262,7 +262,7 @@ void main(){
    c+=mint*(.09*shadow+beam*.65);
    c+=.25*mint*strip(radius,.785,.001,.004);
  } else if(mat<4.5){
-   c=mix(vec3(.64,.97,.86),vec3(1.),.48+.35*p.y+.21*light);
+   c=mix(vec3(.86,.83,1.),vec3(1.),.48+.35*p.y+.21*light);
  } else {
    c=ink+chrome*.2;
  }

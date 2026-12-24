@@ -1,7 +1,7 @@
 @import "tailwindcss";
 :root {
   color-scheme: dark;
-  --mint: #63ecd2;
+  --mint: #dcff50;
   --border: #253039;
   --muted: #95a4b0;
   --bg: #090d11;
@@ -13,7 +13,7 @@
 body {
   margin: 0;
   background:
-    radial-gradient(ellipse at 75% 12%, #0c1a1e 0, transparent 36%), var(--bg);
+    radial-gradient(ellipse at 75% 12%, #0f0c1e 0, transparent 36%), var(--bg);
   color: #edf2f6;
   font:
     14px "Geist Variable",
@@ -130,7 +130,7 @@ footer svg,
   height: 7px;
   border-radius: 50%;
   background: var(--mint);
-  box-shadow: 0 0 9px #68ffcf80;
+  box-shadow: 0 0 9px #e1ff6880;
 }
 .hero {
   display: flex;
@@ -167,7 +167,7 @@ h1 {
   width: 340px;
   position: absolute;
   right: 0;
-  filter: drop-shadow(0 0 16px #42f4c52e);
+  filter: drop-shadow(0 0 16px #d7ff372e);
   pointer-events: none;
 }
 .label {
@@ -179,8 +179,8 @@ h1 {
   color: var(--mint);
   font-size: 12px;
   gap: 6px;
-  background: #10221f;
-  border: 1px solid #21463f;
+  background: #131022;
+  border: 1px solid #282146;
   padding: 5px 10px;
   border-radius: 7px;
 }
@@ -212,8 +212,8 @@ h1 {
 }
 .skillset button[aria-pressed="true"],
 .small[aria-pressed="true"] {
-  border-color: #4eceb2;
-  background: linear-gradient(110deg, #13302c, #0f201f);
+  border-color: #d2ff1d;
+  background: linear-gradient(110deg, #181330, #120f20);
   color: var(--mint);
 }
 .icon {
@@ -229,7 +229,7 @@ h1 {
   height: 23px;
 }
 [aria-pressed="true"] .icon {
-  background: #1a443b;
+  background: #221a44;
   color: var(--mint);
 }
 .radio {
@@ -242,7 +242,7 @@ h1 {
 }
 [aria-pressed="true"] .radio {
   background: var(--mint);
-  color: #09201d;
+  color: #0d0920;
   border: none;
 }
 .radio svg {
@@ -287,7 +287,7 @@ nav a:hover,
 .small:hover,
 .skillset button:hover,
 .session:hover {
-  border-color: #51857e;
+  border-color: #574b8b;
 }
 .editors,
 .split {
@@ -302,8 +302,8 @@ nav a:hover,
   flex-direction: column;
 }
 .output {
-  border-color: #24443e;
-  background: #0b1517;
+  border-color: #2a2444;
+  background: #0d0b17;
 }
 .bar {
   display: flex;
@@ -323,7 +323,7 @@ nav a:hover,
   color: var(--mint);
 }
 .output .bar {
-  border-color: #213732;
+  border-color: #241f39;
 }
 .tag {
   background: #222c34;
@@ -351,7 +351,7 @@ textarea,
 }
 textarea:focus,
 .document:focus {
-  outline: 1px solid #4a8279;
+  outline: 1px solid #534785;
   outline-offset: -1px;
 }
 .blurred {
@@ -361,14 +361,14 @@ textarea:focus,
 }
 .blurred::selection {
   color: transparent;
-  background: #68e6d21c;
+  background: #dcff4f1c;
 }
 mark {
   font-size: 12px;
   padding: 2px 4px;
-  background: #124037;
-  border: 1px solid #23574f;
-  color: #78f4d5;
+  background: #1a1240;
+  border: 1px solid #2d2357;
+  color: #e2ff6d;
   border-radius: 5px;
   box-decoration-break: clone;
 }
@@ -379,9 +379,9 @@ mark {
   transform: translate(-50%, -50%);
   width: 36px;
   height: 36px;
-  background: #152b29;
+  background: #19152b;
   color: var(--mint);
-  border: 1px solid #2e534d;
+  border: 1px solid #342d54;
   border-radius: 50%;
   justify-content: center;
 }
@@ -416,7 +416,7 @@ mark {
 .score svg {
   position: absolute;
   inset: 0;
-  stroke: #28393d;
+  stroke: #292342;
   stroke-width: 4;
   fill: none;
   transform: rotate(-90deg);
@@ -435,15 +435,15 @@ mark {
 }
 .primary {
   border-radius: 9px;
-  color: #06241f;
+  color: #0b0624;
   justify-content: center;
   font-weight: 650;
   background: var(--mint);
-  box-shadow: 0 2px 15px #39dfb20c;
+  box-shadow: 0 2px 15px #d1ff190c;
   font-size: 14px;
 }
 .primary:hover:enabled {
-  background: #94ffdf;
+  background: #eaff94;
 }
 .primary svg {
   width: 18px;
@@ -486,7 +486,7 @@ footer,
 }
 .chips span {
   font: 11px var(--mono);
-  background: #15302a;
+  background: #1a1530;
   padding: 6px 10px;
   color: var(--mint);
   border-radius: 6px;
@@ -496,7 +496,7 @@ footer,
   font: 12px/1.65 var(--mono);
   background: #090d11;
   padding: 12px;
-  border: 1px solid #2a3b41;
+  border: 1px solid #2b2546;
   border-radius: 8px;
   overflow: auto;
   margin: 12px 0;
@@ -517,10 +517,10 @@ dialog::backdrop {
   left: 50%;
   transform: translateX(-50%);
   bottom: 22px;
-  border: 1px solid #328476;
+  border: 1px solid #413284;
   padding: 12px 18px;
   border-radius: 12px;
-  background: #15322f;
+  background: #1a1532;
   box-shadow: 0 8px 24px #02060970;
   min-width: max-content;
   max-width: 92vw;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChartNoAxesColumn, ScanLine } from "lucide-react";
-import { Logo } from "./fx";
+import { Mark } from "./logo";
 export function Header({
   analytics = false,
   children,
@@ -12,7 +12,7 @@ export function Header({
     <header>
       <div className="frame flex items-center justify-between">
         <Link className="brand flex items-center gap-2" href="/">
-          <Logo />
+          <Mark />
           <span>
             Shield<span>Proof</span>
           </span>

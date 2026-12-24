@@ -23,8 +23,8 @@ export function Logo({ className = "logo" }: { className?: string }) {
     <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#b8ffde" />
-          <stop offset="1" stopColor="#2cdeac" />
+          <stop stopColor="#cabff8" />
+          <stop offset="1" stopColor="#ceff0b" />
         </linearGradient>
       </defs>
       <path
@@ -33,7 +33,7 @@ export function Logo({ className = "logo" }: { className?: string }) {
       />
       <path
         d="M14 23 21 30 34 16"
-        stroke="#06241c"
+        stroke="#0b0624"
         strokeWidth="4.4"
         fill="none"
       />

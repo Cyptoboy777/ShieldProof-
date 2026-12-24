@@ -26,6 +26,7 @@ import { audit, extract, copy, logLocal } from "@/lib/browser";
 import { Header } from "./header";
 import { LiveDemo } from "./fx";
 import { Lens } from "./lens";
+import { Story } from "./story";
 import { ResumeGlyph, ContractGlyph, SecretGlyph } from "./glyphs";
 const icons = [ResumeGlyph, ContractGlyph, SecretGlyph];
 const examples = skills.map((s) => s.sample);
@@ -714,6 +715,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             </div>
           </section>
         )}
+        <Story />
         <footer>
           <LockKeyhole />
           {connected && config?.receipts && !sample

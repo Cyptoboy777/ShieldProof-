@@ -15,7 +15,7 @@ export function GET() {
       }}
     >
       <div style={{ display: "flex", fontSize: 42 }}>
-        Shield<span style={{ color: "#63ecd2" }}>Proof</span>
+        Shield<span style={{ color: "#dcff50" }}>Proof</span>
       </div>
       <div style={{ fontSize: 82, letterSpacing: -4 }}>
         Check before you paste.
@@ -34,7 +34,7 @@ export function GET() {
       >
         <span>maya@example.com</span>
         <span style={{ color: "#95a4b0" }}>→</span>
-        <span style={{ color: "#63ecd2" }}>[EMAIL]</span>
+        <span style={{ color: "#dcff50" }}>[EMAIL]</span>
       </div>
       <div style={{ fontSize: 32, color: "#b9c8d0" }}>
         Mask sensitive details in résumés, contracts and code locally.
