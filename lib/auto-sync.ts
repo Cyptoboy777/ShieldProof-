@@ -35,7 +35,8 @@ async function claim() {
 type Result = NonNullable<Stats["ledgerSync"]>;
 export async function latestSync(): Promise<Result | undefined> {
   const sql = neon(process.env.DATABASE_URL!);
-  const [row] = await sql`select result from sp_sync where singleton`;
+  const [row] =
+    await sql`select result - 'checkpoint' as result from sp_sync where singleton`;
   return row?.result ?? undefined;
 }
 
@@ -50,7 +51,8 @@ async function checkReceipt(
     await sql`select id, skill, created from sp_events where state='done' order by created desc limit 1`;
   if (!row || !ids.includes(row.skill)) return "unavailable";
   if (
-    previous?.receiptCheck &&
+    previous?.diagnostic &&
+    previous.receiptCheck &&
     previous.receiptCheck !== "unavailable" &&
     Date.parse(previous.at) >= new Date(row.created).getTime()
   )
@@ -65,9 +67,16 @@ async function checkReceipt(
 
 export async function refreshLedger(previous?: Result) {
   let check: Result["receiptCheck"];
+  let checkpoint: import("./t3-client").Checkpoint | undefined;
+  const sql = neon(process.env.DATABASE_URL!);
+  let next: typeof checkpoint;
   const result = await autoSync(claim, async () => {
+    const [last] =
+      await sql`select result->'checkpoint' as bookmark from sp_sync where singleton`;
+    checkpoint = last?.bookmark ?? undefined;
     const conn = await connectTenant();
-    const feed = await inspectLedger(conn, 5);
+    const feed = await inspectLedger(conn, 5, checkpoint);
+    next = feed.checkpoint;
     if (feed.reason === "no_activity") {
       check = await checkReceipt(conn, previous).catch(
         () => "unavailable" as const,
@@ -77,8 +86,8 @@ export async function refreshLedger(previous?: Result) {
   });
   if (result && check) result.receiptCheck = check;
   if (!result) return;
-  const sql = neon(process.env.DATABASE_URL!);
-  await sql`update sp_sync set result = ${JSON.stringify(result)}::jsonb where singleton`;
+  if (result.state !== "failed") checkpoint = next;
+  await sql`update sp_sync set result = ${JSON.stringify({ ...result, checkpoint })}::jsonb where singleton`;
 }
 
 export async function autoSync(
@@ -90,13 +99,14 @@ export async function autoSync(
   try {
     if (!(await acquire())) return;
     stage = "read";
-    const { rows, reason } = await read();
+    const { rows, reason, diagnostic } = await read();
     stage = "save";
     const inserted = await save(rows);
     console.info("T3 ledger sync", { matched: rows.length, inserted });
     return {
       at: new Date().toISOString(),
       reason,
+      diagnostic,
       state: inserted ? "updated" : rows.length ? "current" : "empty",
     };
   } catch {

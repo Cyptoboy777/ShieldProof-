@@ -143,49 +143,121 @@ export function explainEmpty(
   return "other_fees";
 }
 
-export async function inspectLedger({ client, tenant }: Connection, pages = 1) {
+export type HistoryScan = {
+  history: "returned" | "exhausted" | "more" | "stalled";
+  settlement: "present" | "zero" | "unknown";
+  balanceCheck?: "matched" | "changed" | "unavailable";
+};
+
+export type Checkpoint = { cursor: number; filtered: boolean };
+// Only nonnegative safe cursors can be resumed.
+const sequence = (n: unknown): n is number =>
+  typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+
+export async function inspectLedger(
+  { client, tenant }: Connection,
+  pages = 1,
+  resume?: Checkpoint,
+) {
   const names = new Map(
     ids.map((id) => [tenant.canonicalName(mapTail(id)), id]),
   );
   const contract = tenant.canonicalName(tail);
-  // The default window can be empty even when the balance has a settlement
-  // cursor. Probe that inclusive boundary once, then follow only older pages.
-  // Never manufacture an entry from a balance or a receipt.
   const seen = new Map<number, UsageEntry>();
-  let settled = 0;
-  async function pageThrough(filtered: boolean, start?: number) {
+  let settled: number | undefined;
+  let latest:
+    Awaited<ReturnType<typeof client.getUsage>>["balance"] | undefined;
+  let stalled = false;
+  async function scan(filtered: boolean, start?: number, budget = pages) {
     let cursor = start;
-    for (let i = 0; i < pages; i++) {
-      const result = await client.getUsage({
-        limit: 200,
-        ...(filtered ? { kinds: ["charge" as const] } : {}),
-        ...(cursor === undefined ? {} : { after_seq: cursor }),
-      });
+    for (let i = 0; i < budget; i++) {
+      // Default request also covers nodes whose limited/filtered window is empty.
+      const opts =
+        cursor === undefined && !filtered
+          ? {}
+          : {
+              limit: 200,
+              ...(filtered ? { kinds: ["charge" as const] } : {}),
+              ...(cursor === undefined ? {} : { after_seq: cursor }),
+            };
+      const result = await client.getUsage(opts);
+      if (!Array.isArray(result.entries)) throw Error("Invalid usage response");
       const seq = result.balance?.last_settled_seq_no;
-      if (Number.isSafeInteger(seq) && seq > settled) settled = seq;
+      if (sequence(seq)) settled = Math.max(settled ?? 0, seq);
+      if (result.balance) latest = result.balance;
       for (const entry of result.entries) {
         if (!seen.has(entry.seq_no)) seen.set(entry.seq_no, entry);
       }
       const next = result.next_cursor;
-      if (
-        next == null ||
-        !Number.isSafeInteger(next) ||
-        next < 0 ||
-        (cursor !== undefined && next >= cursor)
-      )
-        break;
+      if (next == null) return;
+      if (!sequence(next) || (cursor !== undefined && next >= cursor)) {
+        stalled = true;
+        return;
+      }
       cursor = next;
     }
+    return cursor;
   }
-  await pageThrough(true);
-  if (!matchCharges([...seen.values()], names, contract).length) {
-    await pageThrough(false);
-    if (!seen.size && settled > 0) await pageThrough(false, settled);
+  // Keep checking the head while walking older charge pages across cron runs.
+  let checkpoint: Checkpoint | undefined;
+  async function walk(filtered: boolean, start?: number, budget = pages) {
+    const cursor = await scan(filtered, start, budget);
+    if (cursor !== undefined) checkpoint = { filtered, cursor };
+  }
+  if (
+    resume &&
+    sequence(resume.cursor) &&
+    typeof resume.filtered === "boolean" &&
+    pages > 1
+  ) {
+    await scan(true, undefined, 1);
+    await walk(resume.filtered, resume.cursor, pages - 1);
+  } else {
+    await walk(true);
+    if (
+      !checkpoint &&
+      !matchCharges([...seen.values()], names, contract).length
+    ) {
+      await walk(false);
+      if (!checkpoint && !seen.size && settled) await walk(false, settled);
+    }
   }
   const entries = [...seen.values()];
   const rows = matchCharges(entries, names, contract);
+  const diagnostic: HistoryScan = {
+    history:
+      checkpoint !== undefined
+        ? "more"
+        : stalled
+          ? "stalled"
+          : entries.length
+            ? "returned"
+            : "exhausted",
+    settlement:
+      settled === undefined ? "unknown" : settled > 0 ? "present" : "zero",
+  };
+  if (!entries.length && pages > 1) {
+    // Cross-check the same authenticated caller on the independent balance RPC.
+    // No amounts, DID, revisions, sequence numbers or raw RPC payloads go public.
+    try {
+      const direct = await client.getBalance();
+      diagnostic.balanceCheck =
+        latest &&
+        [direct.available, direct.reserved, direct.version].every(sequence)
+          ? direct.available === latest.available &&
+            direct.reserved === latest.reserved &&
+            direct.version === latest.version
+            ? "matched"
+            : "changed"
+          : "unavailable";
+    } catch {
+      diagnostic.balanceCheck = "unavailable";
+    }
+  }
   return {
     rows,
+    diagnostic,
+    checkpoint,
     reason: rows.length ? undefined : explainEmpty(entries, names),
   } as const;
 }

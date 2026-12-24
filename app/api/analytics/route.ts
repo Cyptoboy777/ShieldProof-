@@ -19,6 +19,9 @@ export async function GET() {
         }),
       );
     }
+    data.ledgerCredits =
+      data.credits ||
+      (data.docs || data.ledgerSync?.state === "failed" ? null : 0);
     return reply(
       data.meter === "ready"
         ? await measuredStats(data).catch(() => ({

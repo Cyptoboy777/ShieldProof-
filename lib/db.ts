@@ -65,20 +65,24 @@ export function combineCharges(
     "dev-secret-blocker",
     "validation",
   ] as const) {
-    // A ledger amount takes precedence over the entire corresponding category.
-    // We can't prove which measured calls are the same charges, so never sum both.
-    if (charges[key]) continue;
+    // A partial backfill must not erase a larger measured total. Use the
+    // larger per-category amount, never the sum of overlapping observations.
+    const confirmed = Math.round((charges[key] ?? 0) * 1e6);
     const units = measured[key];
     if (units && Number.isSafeInteger(units) && units > 0) {
-      charges[key] = units / 1e6;
-      extra += units;
+      if (units > confirmed) {
+        charges[key] = units / 1e6;
+        extra += units - confirmed;
+      }
     }
   }
   return {
     ...base,
     charges,
     credits: (Math.round(base.credits * 1e6) + extra) / 1e6,
-    ledgerCredits: base.credits,
+    ledgerCredits:
+      base.credits ||
+      (extra || base.docs || base.ledgerSync?.state === "failed" ? null : 0),
     measuredCredits: extra / 1e6,
   };
 }

@@ -6,7 +6,7 @@ import {
   preview,
   connectTenant,
   seal,
-  ledger,
+  inspectLedger,
   network,
 } from "@/lib/t3-client";
 import { measureScore } from "@/lib/meter";
@@ -76,8 +76,8 @@ export async function POST(req: Request) {
       : false;
     await seal(conn, body);
     await finish(body.id, "done");
-    const inserted = await ledger(conn)
-      .then(saveCharges)
+    const inserted = await inspectLedger(conn)
+      .then(({ rows }) => (rows.length ? saveCharges(rows) : null))
       .catch(() => null);
     return reply({
       verified: true,

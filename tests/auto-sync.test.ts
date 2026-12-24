@@ -220,3 +220,94 @@ test("a balance without ledger entries is never a confirmed fee", async () => {
   assert.equal(result.reason, "no_activity");
   assert.deepEqual(result.rows, []);
 });
+
+test("background sync resumes empty windows across runs without leaking a cursor", async () => {
+  const entry = {
+    seq_no: 19,
+    kind: "charge",
+    direction: "out",
+    amount: 120,
+    reason: { kind: "kv_bytes", map: "tenant.spresume" },
+  };
+  const conn = {
+    tenant: { canonicalName: (t: string) => "tenant." + t },
+    client: {
+      getUsage: async ({ after_seq }: { after_seq?: number }) =>
+        after_seq === 19
+          ? { entries: [entry] }
+          : { entries: [], next_cursor: after_seq === 33 ? 19 : 33 },
+    },
+  } as unknown as Parameters<typeof inspectLedger>[0];
+  const first = await inspectLedger(conn, 2);
+  assert.equal(first.diagnostic.history, "more");
+  assert.deepEqual(first.checkpoint, { cursor: 19, filtered: true });
+  const publicResult = await autoSync(
+    async () => true,
+    async () => first,
+    async () => 0,
+  );
+  assert.ok(!JSON.stringify(publicResult).includes("checkpoint"));
+  const second = await inspectLedger(conn, 2, first.checkpoint);
+  assert.equal(second.diagnostic.history, "returned");
+  assert.equal(second.checkpoint, undefined);
+  assert.deepEqual(second.rows, [
+    { seq: 19, amount: 120, skill: "resume-shield" },
+  ]);
+});
+
+test("empty history with matching balance is not an itemized charge", async () => {
+  const balance = {
+    available: 999999999,
+    reserved: 0,
+    version: 45678,
+    last_settled_seq_no: 89,
+  };
+  const result = await inspectLedger(
+    {
+      tenant: { canonicalName: (t: string) => t },
+      client: {
+        getUsage: async () => ({ entries: [], balance }),
+        getBalance: async () => balance,
+      },
+    } as unknown as Parameters<typeof inspectLedger>[0],
+    5,
+  );
+  assert.deepEqual(result.diagnostic, {
+    history: "exhausted",
+    settlement: "present",
+    balanceCheck: "matched",
+  });
+  assert.equal(result.rows.length, 0);
+  assert.doesNotMatch(JSON.stringify(result), /999999999|45678/);
+});
+
+test("unfiltered SDK defaults can recover a charge missing from an explicit window", async () => {
+  const result = await inspectLedger(
+    {
+      tenant: { canonicalName: (t: string) => t },
+      client: {
+        getUsage: async (opts: object) => ({
+          entries: Object.keys(opts).length
+            ? []
+            : [
+                {
+                  seq_no: 1,
+                  kind: "charge",
+                  direction: "out",
+                  amount: 123,
+                  reason: {
+                    kind: "invocation",
+                    script_name: "spscore",
+                    function: "secrets",
+                  },
+                },
+              ],
+        }),
+      },
+    } as unknown as Parameters<typeof inspectLedger>[0],
+    5,
+  );
+  assert.deepEqual(result.rows, [
+    { skill: "dev-secret-blocker", amount: 123, seq: 1 },
+  ]);
+});

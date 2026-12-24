@@ -19,7 +19,7 @@ import {
 import { Header } from "../header";
 import { empty, type Stats } from "@/lib/protocol";
 import { skills } from "@/lib/skills";
-import { auditCredits, snapshot } from "@/lib/review";
+import { auditCredits, snapshot, itemizedCredits } from "@/lib/review";
 import { copy, tabStats, clearLocal, saveLocal } from "@/lib/browser";
 import type { Kind } from "@/lib/shield";
 const categories: [string, Kind[]][] = [
@@ -78,6 +78,7 @@ export default function Analytics() {
     };
   }, []);
   const data = privateView ? local : live || empty();
+  const itemized = itemizedCredits(data);
   const total = Object.values(data.counts).reduce((sum, n) => sum + n, 0);
   const recent = filter
     ? data.recent.filter((row) => row.skill === filter)
@@ -254,7 +255,9 @@ export default function Analytics() {
               <p>
                 {data.measuredCredits
                   ? fmt(data.measuredCredits) + " measured from balance changes"
-                  : "Itemized charges"}
+                  : itemized === null
+                    ? "Waiting for itemized charges"
+                    : "Itemized charges"}
               </p>
             </div>
             <dl>
@@ -264,7 +267,7 @@ export default function Analytics() {
               </div>
               <div>
                 <dt>Ledger confirmed</dt>
-                <dd>{fmt(data.ledgerCredits ?? data.credits)}</dd>
+                <dd>{itemized === null ? "Unconfirmed" : fmt(itemized)}</dd>
               </div>
               <div>
                 <dt>Validation</dt>
@@ -278,8 +281,15 @@ export default function Analytics() {
               ) : null}
             </dl>
             <p className="credit-context">
-              {data.ledgerSync?.reason === "no_activity" &&
-                "T3 returned no ledger entries. Balance changes are shown separately from confirmed charges. "}
+              {data.ledgerSync?.diagnostic?.history === "more"
+                ? "Checking earlier T3 history. "
+                : data.ledgerSync?.diagnostic?.history === "stalled"
+                  ? "T3 pagination stopped. History is incomplete. "
+                  : data.ledgerSync?.reason === "no_activity"
+                    ? "T3 returned no itemized entries. Measured credits come from balance changes. "
+                    : itemized === null && data.ledgerSync?.state === "empty"
+                      ? "No matching outgoing ShieldProof charges found. "
+                      : null}
               {data.ledgerSync?.receiptCheck &&
                 "Latest audit receipt check: " +
                   data.ledgerSync.receiptCheck +

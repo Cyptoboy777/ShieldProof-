@@ -134,3 +134,30 @@ test("concurrent observations cannot count one revision twice", async () => {
     await db.close();
   }
 });
+
+test("missing, partial and complete ledger backfills never inflate or erase measured credits", () => {
+  const measured = {
+    "resume-shield": 45381,
+    "contract-guard": 32160,
+    "dev-secret-blocker": 33737,
+    validation: 10587,
+  };
+  const base = { ...empty("testnet"), docs: 12 };
+  const unconfirmed = combineCharges(base, measured);
+  assert.equal(unconfirmed.ledgerCredits, null);
+  assert.equal(unconfirmed.credits, 0.121865);
+  const partial = combineCharges(
+    { ...base, credits: 0.01, charges: { "resume-shield": 0.01 } },
+    measured,
+  );
+  assert.equal(partial.ledgerCredits, 0.01);
+  assert.equal(partial.measuredCredits, 0.111865);
+  assert.equal(partial.credits, 0.121865);
+  const full = combineCharges(
+    { ...base, charges: unconfirmed.charges, credits: unconfirmed.credits },
+    measured,
+  );
+  assert.equal(full.measuredCredits, 0);
+  assert.equal(full.ledgerCredits, 0.121865);
+  assert.equal(full.credits, 0.121865);
+});

@@ -15,11 +15,12 @@ export type Summary = z.infer<typeof summary>;
 export type EventRow = { skill: SkillId; at: string; total: number };
 export type Stats = {
   meter?: string;
-  ledgerCredits?: number;
+  ledgerCredits?: number | null;
   measuredCredits?: number;
   measurementUnavailable?: boolean;
   validation?: string;
   ledgerSync?: {
+    diagnostic?: import("./t3-client").HistoryScan;
     receiptCheck?: "verified" | "missing" | "unavailable";
     reason?: ReturnType<typeof import("./t3-client").explainEmpty>;
     at: string;

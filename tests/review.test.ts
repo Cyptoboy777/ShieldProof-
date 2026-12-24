@@ -91,3 +91,22 @@ test("Public usage separates setup and audits and excludes history and unknown f
     /unavailable/,
   );
 });
+
+test("exports distinguish unavailable itemization from a zero bill including old responses", () => {
+  for (const ledgerCredits of [null, undefined, 0]) {
+    const item = {
+      ...empty("testnet"),
+      ledgerCredits,
+      docs: 12,
+      credits: 0.121865,
+      measuredCredits: 0.121865,
+    };
+    const out = snapshot(item, "https://example.test", "2026-12-24");
+    assert.equal(out.credits.itemized, null);
+    assert.equal(out.credits.measured, 0.121865);
+  }
+  assert.equal(
+    snapshot(empty("testnet"), "https://example.test", "").credits.itemized,
+    0,
+  );
+});

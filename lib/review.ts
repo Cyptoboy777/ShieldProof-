@@ -31,6 +31,20 @@ export function review(scan: Scan, terms: readonly string[]) {
   };
 }
 
+// Missing itemization is not evidence of a zero bill. Never fall back from
+// null to a measured total, including in JSON downloads and old API caches.
+export function itemizedCredits(data: Stats): number | null {
+  if (data.ledgerCredits === null) return null;
+  const raw =
+    data.ledgerCredits ?? (data.measuredCredits ? undefined : data.credits);
+  if (raw === undefined || !Number.isFinite(raw) || raw < 0) return null;
+  if (
+    raw === 0 &&
+    (data.docs || data.measuredCredits || data.ledgerSync?.state === "failed")
+  )
+    return null;
+  return raw;
+}
 export function auditCredits(data: Stats) {
   return (
     ids.reduce(
@@ -60,7 +74,7 @@ export function snapshot(data: Stats, origin: string, receivedAt: string) {
       validation: data.charges.validation ?? 0,
       registration: data.charges.registration ?? 0,
       measured: data.measuredCredits ?? 0,
-      itemized: data.ledgerCredits ?? data.credits,
+      itemized: itemizedCredits(data),
     },
     skills: ids.map((id) => ({
       id,
@@ -68,9 +82,14 @@ export function snapshot(data: Stats, origin: string, receivedAt: string) {
       credits: data.charges[id] ?? 0,
     })),
     ledgerSync: data.ledgerSync
-      ? { at: data.ledgerSync.at, state: data.ledgerSync.state }
+      ? {
+          at: data.ledgerSync.at,
+          state: data.ledgerSync.state,
+          reason: data.ledgerSync.reason,
+          history: data.ledgerSync.diagnostic?.history,
+        }
       : null,
     accounting:
-      "Tenant usage. Audit spending can include billed attempts. Validation and registration are separate. Measured and itemized amounts describe the same tracked total by source. DIDs are distinct verified identifiers, not a count of people.",
+      "Tenant usage. Audit spending can include billed attempts. Validation and registration are separate. Itemized is null when charges are unconfirmed. Measured is the additional balance change beyond itemized totals per category. DIDs are distinct verified identifiers, not a count of people.",
   };
 }
