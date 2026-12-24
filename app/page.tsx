@@ -318,6 +318,42 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
     setError("");
     modal.current?.showModal();
   }
+  function downloadCard() {
+    if (!ready) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 630;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const mint = "#62efca";
+    ctx.fillStyle = "#101021";
+    ctx.fillRect(0, 0, 1200, 630);
+    ctx.fillStyle = mint;
+    ctx.fillRect(68, 63, 12, 36);
+    ctx.fillStyle = "#ab9aff";
+    ctx.fillRect(86, 63, 6, 26);
+    function label(value: string, x: number, y: number, size: number, color = "#fafaff") {
+      if (!ctx) return;
+      ctx.font = "bold " + size + "px sans-serif";
+      ctx.fillStyle = color;
+      ctx.fillText(value, x, y);
+    }
+    label("ShieldProof", 110, 96, 38);
+    label(sample ? "SAMPLE SCAN" : "LOCAL SCAN", 920, 92, 24, mint);
+    label(skill.name, 68, 205, 60);
+    label(scan.score + "/100", 68, 370, 99, mint);
+    label(String(scan.total + reviewed.extra), 666, 370, 99, "#b9aaff");
+    label("Privacy score before masking", 68, 430, 30);
+    label("Items masked", 666, 430, 30);
+    ctx.fillStyle = "#37374c";
+    ctx.fillRect(68, 510, 1064, 2);
+    label("Review the masked text before sharing.", 68, 573, 28, "#c2c2da");
+    const link = document.createElement("a");
+    link.download = "shieldproof-result.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }
+
   const share =
     "https://twitter.com/intent/tweet?text=" +
     encodeURIComponent(
@@ -780,6 +816,9 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             </svg>
             Share score
           </a>
+          <button className="small" disabled={!ready} onClick={downloadCard}>
+            <Download /> Download card
+          </button>
           <button
             className="primary"
             disabled={!ready || !!busy || !!report}

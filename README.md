@@ -1,12 +1,72 @@
 # ShieldProof
 
-A local document firewall for the [Terminal 3 Build+Scale Agent Micro Grant](https://dorahacks.io/hackathon/t3-build-scale-grant/detail). Paste text or open a TXT, MD or text-based PDF, inspect the detected values, and run a skill. The three text audits keep document content on the device. Private Document Vault adds local camera and image OCR with optional storage of individually approved fields.
+**Download your result** — After a scan, select **Download card** beside **Share score** to save `shieldproof-result.png`. The card shows the skill, sample or local scan label, pre-mask score and masked count. It excludes document text, DID and receipt details. The browser creates it locally without a T3 call.
 
-### Try a sample in your browser
+**Share the problem with AI. Keep the private details on your device.**
 
-[Resume Shield](https://shieldproof-five.vercel.app/?skill=resume-shield) · [Contract Guard](https://shieldproof-five.vercel.app/?skill=contract-guard) · [Dev Secret Blocker](https://shieldproof-five.vercel.app/?skill=dev-secret-blocker) · [Private Document Vault](https://shieldproof-five.vercel.app/?skill=vault#workspace)
+[Try ShieldProof](https://shieldproof-five.vercel.app/) · [Watch the demo](https://youtu.be/oR8Jjt_X8aU) · [Read the pitch deck](./Deck.pdf) · [Inspect live analytics](https://shieldproof-five.vercel.app/analytics)
 
-Choose **Audit sample** from the home page or **Run audit** in the scanner to see findings without signing in. Samples are excluded from public metrics. For a receipt on your own text, choose **Connect T3**, then **Run T3 audit**. Testnet credits may apply. Review the masked text before sharing it.
+Built for the [Terminal 3 Build+Scale Agent Micro Grant](https://dorahacks.io/hackathon/t3-build-scale-grant/detail).
+
+A developer needs help with a failed API call. The error log also contains a customer email and a bearer token. An AI assistant needs the error message. What should leave the laptop?
+
+ShieldProof lets the developer see what the scanner found, hide anything it missed and copy a useful version of the log. The same workflow works for job applicants reviewing résumés and teams checking contracts. When someone needs evidence of a check, Terminal 3 can record a summary while the original text stays in the browser.
+
+## See the difference
+
+A synthetic example of what a user can safely review before sharing
+
+| Original | Masked draft |
+| --- | --- |
+| Retry failed for maya@example.com | Retry failed for [SP:EMAIL:1] |
+| Contact maya@example.com about HTTP 429 | Contact [SP:EMAIL:1] about HTTP 429 |
+
+The repeated placeholder preserves context. The mapping stays local. Always review the output before sharing. A name, job title or unusual combination of details can still identify someone.
+
+## Try it in one minute
+
+1. Open [Dev Secret Blocker](https://shieldproof-five.vercel.app/?skill=dev-secret-blocker#workspace) and choose **Run audit** on the built-in sample. No account is needed.
+2. Compare the original and masked output. Inspect each finding and manually hide any remaining sensitive text.
+3. Select [Private Document Vault](https://shieldproof-five.vercel.app/?skill=vault#workspace) in the same workspace. Try the sample payslip and select one field. Samples cannot be sealed.
+4. Open [Analytics](https://shieldproof-five.vercel.app/analytics). Compare **Public T3** with **This tab**. Built-in samples do not increase adoption metrics.
+
+## What we built
+
+| Workflow | What the user can do |
+| --- | --- |
+| [Resume Shield](https://shieldproof-five.vercel.app/?skill=resume-shield#workspace) | Mask contact and compensation details, then check headings and measurable impact. |
+| [Contract Guard](https://shieldproof-five.vercel.app/?skill=contract-guard#workspace) | Flag renewal, cancellation, liability and ownership clauses for closer review. |
+| [Dev Secret Blocker](https://shieldproof-five.vercel.app/?skill=dev-secret-blocker#workspace) | Find credentials, keys and tokens before pasting code into an assistant. |
+| [Private Document Vault](https://shieldproof-five.vercel.app/?skill=vault#workspace) | Read an image locally, correct OCR errors, then approve individual fields for storage. |
+
+### Where Terminal 3 fits
+
+| Mode | Data leaving the device | Evidence |
+| --- | --- | --- |
+| Local scan | No document content | Reviewable masked draft in the browser |
+| Connected audit | Authenticated request with skill, request ID, schema version and counts | Private receipt, T3 scoring when enabled, aggregate analytics |
+| Personal Vault | Approved values, field metadata, document type, time and reference | Contract receipt checked against the stored record’s status |
+
+The three audit skills use a shared local masking engine. For connected audits, our server verifies the caller, reserves a request ID, invokes the private scoring contract when ready and writes a receipt to a skill-specific map. For personal documents, the browser verifies the enclave and connects to the user's own T3 account. A status read checks the reference, timestamp, document type and field names after a seal. It does not establish whether the contents are true.
+
+## Evidence from the testnet
+
+**24 December 2026** · [Live dashboard](https://shieldproof-five.vercel.app/analytics) · [Public API](https://shieldproof-five.vercel.app/api/analytics)
+
+| Workflow | Audit receipts | Measured test credits |
+| --- | ---: | ---: |
+| Resume Shield | 6 | 0.050591 |
+| Contract Guard | 3 | 0.032160 |
+| Dev Secret Blocker | 5 | 0.041585 |
+| **Total audits** | **14** | **0.124336** |
+
+The dashboard recorded **6 distinct caller DIDs** and **30 masked items**. Adding 0.010587 validation credits brings the measured tenant balance change to **0.134923 credits**. Validation is excluded from audit traction. The latest receipt check passed. The usage feed returned no itemized charges at this snapshot. These figures do not establish spending by each caller or six distinct people.
+
+**Engineering checks** · 71 automated tests passed on the reviewed build. TypeScript and the production build passed. Browser tests exercised local OCR, consent, simulated T3 seal and receipt verification, and private analytics. The public metrics exclude personal Vault activity.
+
+## Explore the implementation
+
+[Masking engine](lib/shield.ts) · [Audit endpoint](app/api/plugin/redact/route.ts) · [Scoring contract](contract/) · [Vault integration](lib/vault/tee.ts) · [Credit reconciliation](lib/auto-sync.ts) · [Tests](tests/)
 
 ## Reading T3 credit evidence
 
@@ -104,7 +164,7 @@ Import the folder as a Next.js project. Use Node 22.x, `npm ci` and `npm run bui
 
 Run `npm test`, `npm run check` and `npm run build`. For browser checks start `npm run start -- -p 3281` with T3 disabled, install Chromium with `npx playwright install chromium` and run `npm run test:browser` in another terminal. Run `npm run test:vault` for local OCR and a simulated consent and sealing flow with API requests blocked. The audit tests use fixtures and an embedded Postgres instance. Live provider checks require your own credentials.
 
-For the judging demo, show the vault sample, the three audit skills, a redacted side-by-side comparison, one authorized receipt and the matching ledger record. Share the public analytics URL, repository, short demo and X post. Label testnet usage and synthetic examples clearly. Confirm the cutoff directly on DoraHacks.
+For a judging demo, show the masked output, one verified audit receipt and the credit breakdown. Label simulated flows clearly. Share an itemized charge only when the ledger provides one.
 
 ## Source tree
 
@@ -132,3 +192,4 @@ ShieldProof/
 ```
 
 The generated `public/` directory is recreated on install. Exact package versions are in the manifest and lockfile. To register another skill, add its ID and module in `lib/skills`, update the icon list, add a dedicated tenant map in `lib/t3-client.ts` and extend the tests.
+
