@@ -24,7 +24,7 @@ export default {
       {
         source: "/",
         has: [{ type: "query", key: "skill", value: "private-document-vault" }],
-        destination: "/vault",
+        destination: "/?skill=vault#workspace",
         permanent: false,
       },
     ];
@@ -43,8 +43,8 @@ export default {
           },
         ],
       },
-      {
-        source: "/vault",
+      ...["/", "/vault"].map((source) => ({
+        source,
         headers: [
           {
             key: "Permissions-Policy",
@@ -59,7 +59,7 @@ export default {
           },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         ],
-      },
+      })),
       {
         source: "/vault-assets/:path*",
         headers: [

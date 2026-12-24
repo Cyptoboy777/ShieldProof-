@@ -40,7 +40,7 @@ const hints = [
     "Only approved fields go to your T3 vault. Testnet credits may apply.",
   ],
 ] as const;
-export default function Scanner() {
+export default function Scanner({ lock }: { lock?: (value: boolean) => void }) {
   const [mode, setMode] = useState<Source>("empty"),
     [error, setError] = useState(""),
     [progress, setProgress] = useState(""),
@@ -310,6 +310,7 @@ export default function Scanner() {
         </section>
         {confirm ? (
           <SealPanel
+            lock={lock}
             type={type}
             rows={rows}
             sample={sample}

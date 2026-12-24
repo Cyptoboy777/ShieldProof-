@@ -10,6 +10,12 @@ import {
   ChartNoAxesColumn,
   Clock3,
 } from "lucide-react";
+import {
+  blankVault,
+  clearVault,
+  vaultActivity,
+  units,
+} from "@/lib/vault/credits";
 import { Header } from "../header";
 import { empty, type Stats } from "@/lib/protocol";
 import { skills } from "@/lib/skills";
@@ -26,6 +32,7 @@ const categories: [string, Kind[]][] = [
 const fmt = (n: number) =>
   n.toLocaleString("en-US", { maximumFractionDigits: 6 });
 export default function Analytics() {
+  const [vault, setVault] = useState(blankVault);
   const [live, setLive] = useState<Stats>();
   const [local, setLocal] = useState(empty());
   const [privateView, toggle] = useState(false);
@@ -35,11 +42,13 @@ export default function Analytics() {
   const [failed, fail] = useState(false);
   const [copied, msg] = useState("Copy public link");
   useEffect(() => {
+    if (location.hash === "#vault") toggle(true);
     let closed = false,
       checking = false;
     async function refresh() {
       if (closed || checking || document.hidden) return;
       checking = true;
+      setVault(vaultActivity());
       setLocal(tabStats());
       try {
         const r = await fetch("/api/analytics", {
@@ -195,6 +204,42 @@ export default function Analytics() {
             </section>
           ))}
         </div>
+        <section
+          id="vault"
+          className="meter-detail panel"
+          aria-label="Personal Vault analytics"
+        >
+          <div>
+            <b>Private Document Vault</b>
+            <p>
+              {privateView
+                ? "This tab only · Personal T3 testnet · Excludes setup and verification."
+                : "Personal seals are separate from public tenant totals. Choose This tab to view your activity."}
+            </p>
+          </div>
+          {privateView && (
+            <dl>
+              <div>
+                <dt>Verified seals</dt>
+                <dd>{vault.confirmed}</dd>
+              </div>
+              <div>
+                <dt>Unconfirmed</dt>
+                <dd>{vault.unconfirmed}</dd>
+              </div>
+              <div>
+                <dt>Measured seal debits</dt>
+                <dd>
+                  {vault.measured ? units(vault.units) : "—"} ({vault.measured}/
+                  {vault.confirmed})
+                </dd>
+              </div>
+            </dl>
+          )}
+          <a className="link" href="/?skill=vault#workspace">
+            Open Vault
+          </a>
+        </section>
         {!privateView && !unavailable && (
           <section
             className="meter-detail panel"
@@ -218,7 +263,11 @@ export default function Analytics() {
                 <dd>{fmt(data.credits)}</dd>
               </div>
               <div>
-                <dt>Test credits</dt>
+                <dt>Ledger confirmed</dt>
+                <dd>{fmt(data.ledgerCredits ?? data.credits)}</dd>
+              </div>
+              <div>
+                <dt>Validation</dt>
                 <dd>{fmt(data.charges.validation ?? 0)}</dd>
               </div>
               {data.charges.registration ? (
@@ -229,6 +278,12 @@ export default function Analytics() {
               ) : null}
             </dl>
             <p className="credit-context">
+              {data.ledgerSync?.reason === "no_activity" &&
+                "T3 returned no ledger entries. Balance changes are shown separately from confirmed charges. "}
+              {data.ledgerSync?.receiptCheck &&
+                "Latest audit receipt check: " +
+                  data.ledgerSync.receiptCheck +
+                  ". "}
               Audit credits exclude setup and tests. Billed attempts can include
               unconfirmed receipts.
               {data.ledgerSync?.at && (
@@ -332,6 +387,8 @@ export default function Analytics() {
                 className="link"
                 onClick={() => {
                   clearLocal();
+                  clearVault();
+                  setVault(blankVault());
                   setLocal(tabStats());
                 }}
               >

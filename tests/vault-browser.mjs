@@ -13,8 +13,11 @@ const browser = await chromium.launch(
     : {},
 );
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  page.setDefaultTimeout(40000);
+  const page = await browser.newPage({
+    reducedMotion: "reduce",
+    viewport: { width: 390, height: 844 },
+  });
+  page.setDefaultTimeout(60000);
   const requests = [],
     errors = [];
   page.on("request", (r) =>
@@ -41,7 +44,15 @@ try {
       if (!input.address && await input.getOtpCode()!=="123456") throw Error("wrong OTP");
       this.active=true;return this.getDid()
     }
-    executeAndDecode(args){trace.writes.push(args);return {reference:args.input.request_id,received_at:1}}
+    getBalance(){return {available:12000000-250000*trace.writes.length,reserved:0,version:1+trace.writes.length}}
+    executeAndDecode(args){
+      if(args.function_name==="status"){
+        const stored=trace.writes[0].input;
+        if(args.input.request_id!==stored.request_id) throw Error("wrong reference");
+        return {received:true,request_id:stored.request_id,received_at:1,documents:stored.documents.map(d=>({doc_type:d.doc_type,fields_present:Object.keys(d.fields)}))};
+      }
+      trace.writes.push(args);return {reference:args.input.request_id,received_at:1}
+    }
   }
   export class TenantClient {
     canonicalName(){return name}
@@ -62,7 +73,8 @@ try {
 `,
     }),
   );
-  const btn = (name) => page.getByRole("button", { name }).first();
+  const btn = (name) =>
+    page.getByRole("button", { name, exact: typeof name === "string" }).first();
   const trace = () => page.evaluate(() => window.vaultTest);
   const loadImage = async (buffer) => {
     await page
@@ -77,11 +89,25 @@ try {
     assert.equal(await pick.isChecked(), false);
     await pick.check();
     await btn("Review for vault").click();
-    assert.equal(await page.locator("dl dd").count(), 1);
-    await btn("Connect T3").click();
-    await page.getByText("Your private key stays in your wallet.").waitFor();
+    assert.equal(await page.locator(".v-send dl dd").count(), 1);
+    await page
+      .locator(".v-send")
+      .getByRole("button", { name: "Connect T3" })
+      .click();
+    await page
+      .locator(".v-send")
+      .getByText("Your private key stays in your wallet.")
+      .waitFor();
   };
-  await page.goto(origin + "/vault");
+  const direct = await page.goto(origin + "/vault");
+  assert.equal(direct.status(), 200);
+  await page.route("**/api/session", (r) =>
+    r.fulfill({ json: { enabled: false, network: "local" } }),
+  );
+  const home = await page.goto(origin + "/?skill=vault#workspace");
+  assert.match(home.headers()["permissions-policy"], /camera=\(self\)/);
+  assert.match(home.headers()["content-security-policy"], /wasm-unsafe-eval/);
+  await page.locator(".v-inline").waitFor();
   await btn(/Try a sample/).click();
   await page.getByLabel("Field name 1", { exact: true }).waitFor();
   assert.equal(await btn("Review for vault").count(), 0);
@@ -91,9 +117,15 @@ try {
       .evaluate((el) => el.toDataURL().split(",")[1]),
     "base64",
   );
-  await btn("Clear").click();
+  await page
+    .locator(".v-pane")
+    .getByRole("button", { name: "Clear", exact: true })
+    .click();
   await loadImage(buffer);
   await btn("Sign in with wallet").click();
+  await page.locator(".v-credit").getByText("12", { exact: true }).waitFor();
+  await btn("Refresh balance").click();
+  await page.locator(".v-credit").getByText("12", { exact: true }).waitFor();
   const setup = btn("Set up my vault"),
     seal = btn("Seal selected fields");
   await setup.waitFor();
@@ -125,6 +157,21 @@ try {
     "employee_name",
   ]);
   assert.doesNotMatch(JSON.stringify(sent), /Maya|Example Labs|4200/);
+  assert.deepEqual(await page.locator(".v-credit dd").allTextContents(), [
+    "12",
+    "11.75",
+    "0.25",
+  ]);
+  await page.getByText(/Verified by T3 status/).waitFor();
+  const local = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem("sp.vault.activity.v1")),
+  );
+  assert.deepEqual(local, {
+    confirmed: 1,
+    measured: 1,
+    units: 250000,
+    unconfirmed: 0,
+  });
   await btn("Clear & finish").click();
   await loadImage(buffer);
   await page.getByLabel("Developer email").fill("test@example.invalid");
@@ -141,9 +188,15 @@ try {
     ),
     true,
   );
-  await page.locator(".v-send button.link").click();
+  await page
+    .locator(".v-send")
+    .getByRole("button", { name: "Review", exact: true })
+    .click();
   await btn("Review for vault").click();
-  await btn("Connect T3").click();
+  await page
+    .locator(".v-send")
+    .getByRole("button", { name: "Connect T3" })
+    .click();
   await page.evaluate(() => {
     window.vaultTest.unfunded = true;
   });
@@ -154,13 +207,59 @@ try {
   assert.equal(await setup.count(), 0);
   assert.equal(await seal.count(), 0);
   assert.equal((await trace()).writes.length, 1);
+  await page.route("**/api/analytics", (r) =>
+    r.fulfill({
+      json: {
+        network: "testnet",
+        docs: 0,
+        unique: 0,
+        credits: 0,
+        counts: {},
+        bySkill: {},
+        recent: [],
+        charges: {},
+      },
+    }),
+  );
+  await page.goto(origin + "/?skill=dev-secret-blocker#workspace", {
+    waitUntil: "networkidle",
+  });
+  await page
+    .getByRole("button", { name: "Private Document Vault", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Choose image" }).waitFor();
+  assert.equal(page.context().pages().length, 1);
+  assert.equal(new URL(page.url()).search, "?skill=vault");
+  await page
+    .locator(".skillset")
+    .getByRole("button", { name: /Dev Secret Blocker/ })
+    .click();
+  assert.equal(await page.locator(".v-inline").count(), 0);
+  await page.goto(origin + "/analytics#vault");
+  await page.getByText("Verified seals", { exact: true }).waitFor();
+  await page
+    .locator("#vault")
+    .getByText("0.25 (1/1)", { exact: true })
+    .waitFor();
+  assert.deepEqual(await page.locator("#vault dd").allTextContents(), [
+    "1",
+    "0",
+    "0.25 (1/1)",
+  ]);
+  await btn("Public T3").click();
+  assert.equal(await page.locator("#vault dd").count(), 0);
+  await btn(/This tab/).click();
+  await btn("Clear tab history").click();
+  assert.equal(await page.locator("#vault dd").first().innerText(), "0");
   assert.deepEqual(errors, []);
   assert.equal(
-    requests.some((r) => /\/api\/|Maya|Example Labs|Example Person/.test(r)),
+    requests.some((r) =>
+      /\/api\/vault|Maya|Example Labs|Example Person|TEST12345/.test(r),
+    ),
     false,
   );
   console.log(
-    "Vault browser passed: real local OCR, mocked wallet and OTP, consent gates, private map ACL, selected-only ingest and receipt, no API calls.",
+    "Vault browser passed: real local OCR, mocked wallet and OTP, consent gates, private map ACL, selected-only ingest and receipt, inline Vault, private analytics, no live T3 calls.",
   );
 } finally {
   await browser.close();

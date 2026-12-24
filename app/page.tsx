@@ -21,6 +21,8 @@ import {
   ArrowUpRight,
   RotateCcw,
 } from "lucide-react";
+import VaultScanner from "./vault/scanner";
+import "./vault/vault.css";
 import { WalletNotice } from "./wallet-notice";
 import { signIn } from "@/lib/wallet-browser";
 import { isExample, skills } from "@/lib/skills";
@@ -35,6 +37,8 @@ import { ResumeGlyph, ContractGlyph, SecretGlyph } from "./glyphs";
 const icons = [ResumeGlyph, ContractGlyph, SecretGlyph];
 
 export default function Home() {
+  const [vaultMode,showVault]=useState(false);
+  const [vaultLocked,lockVault]=useState(false);
   const [selected, select] = useState(0);
   const skill = skills[selected];
   const [text, setText] = useState(skill.sample);
@@ -99,6 +103,7 @@ export default function Home() {
   useEffect(() => {
     setOrigin(location.origin);
     const id = new URLSearchParams(location.search).get("skill");
+    if(id==="vault") showVault(true);
     const index = skills.findIndex((s) => s.id === id);
     if (index > 0) {
       select(index);
@@ -321,7 +326,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
   return (
     <>
       <Header>
-        <button className="session" disabled={!!busy} onClick={openSession}>
+        {vaultMode ? <a className="session" href="#workspace">T3 Vault</a> : <button className="session" disabled={!!busy} onClick={openSession}>
           <span className="dot" />
           {connected
             ? "T3 verified"
@@ -329,7 +334,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               ? "Connect T3"
               : "Local session"}
           <ChevronDown />
-        </button>
+        </button>}
       </Header>
       <main className="frame">
         <section className="intro" aria-labelledby="intro-title">
@@ -351,7 +356,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                 <a className="primary" href="#workspace">
                   Open scanner <ArrowRight />
                 </a>
-                {sample ? (
+                {vaultMode ? null : sample ? (
                   <button
                     className="hero-upload"
                     disabled={!!busy}
@@ -434,10 +439,11 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             return (
               <button
                 key={s.id}
-                aria-pressed={i === selected}
-                disabled={!!busy}
+                aria-pressed={!vaultMode && i === selected}
+                disabled={!!busy || vaultLocked}
                 onClick={() => {
-                  if (i === selected) return;
+                  if (i === selected && !vaultMode) return;
+                  showVault(false);
                   select(i);
                   history.replaceState(null, "", "/?skill=" + s.id);
                   if (sample) edit(s.sample, true);
@@ -451,7 +457,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                   <b>{s.name}</b>
                   <small>{s.description}</small>
                 </span>
-                <span className="radio">{i === selected && <Check />}</span>
+                <span className="radio">{!vaultMode && i === selected && <Check />}</span>
               </button>
             );
           })}
@@ -460,9 +466,11 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             className="vault-launch"
             disabled={!!busy}
             onClick={() => {
-              window.open("/vault", "_blank", "noopener,noreferrer");
+              if(vaultMode) return;
+              showVault(true);
+              history.replaceState(null,"","/?skill=vault#workspace");
             }}
-            aria-label="Private Document Vault (opens in new tab)"
+            aria-label="Private Document Vault" aria-pressed={vaultMode}
           >
             <span className="icon">
               <Vault />
@@ -471,9 +479,15 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               <b>Private Document Vault</b>
               <small>Camera &amp; image OCR</small>
             </span>
-            <ArrowUpRight aria-hidden="true" />
+            <span className="radio">{vaultMode && <Check />}</span>
           </button>
         </div>
+        {vaultMode && <section className="vault v-inline" aria-label="Personal document vault">
+          <div className="v-kicker"><ShieldCheck size={18}/> ON-DEVICE OCR <i/> T3 TESTNET</div>
+          <p className="v-sub">Review fields locally. Connect your personal T3 account to see its balance and seal selected fields.</p>
+          <VaultScanner lock={lockVault}/>
+        </section>}
+        <div hidden={vaultMode}>
         <div className="toolbar flex items-center justify-between gap-2 flex-wrap">
           <div className="flex gap-3 items-center">
             <button
@@ -847,10 +861,11 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             </div>
           </section>
         )}
+        </div>
         <Story />
         <footer>
           <LockKeyhole />
-          {connected && config?.receipts && !sample
+          {vaultMode ? "Only approved fields are sealed in your personal T3 vault." : connected && config?.receipts && !sample
             ? "T3 receives only counts, skill and receipt ID. Credits may apply."
             : "Your document stays in this browser."}{" "}
           Detection can miss sensitive text.

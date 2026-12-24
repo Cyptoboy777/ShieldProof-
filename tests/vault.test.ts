@@ -246,3 +246,56 @@ test("vault login can resolve the SDK tenant contract and only that version look
     "https://cn-api.sg.testnet.t3n.terminal3.io/api/contracts/current?name=tee%3Atenant%2Fcontracts",
   ]);
 });
+
+import { balance, verifyReceipt } from "../lib/vault/credits";
+test("sealed balance fallback rejects unsafe units and never invents zero", async () => {
+  const { v } = mock();
+  Object.assign(v.client, {
+    getBalance: async () => {
+      throw Error();
+    },
+    getUsage: async () => ({
+      balance: { available: 5, reserved: 0, version: 1 },
+    }),
+  });
+  assert.deepEqual(await balance(v), { available: 5, reserved: 0, version: 1 });
+  Object.assign(v.client, {
+    getUsage: async () => ({
+      balance: { available: -1, reserved: 0, version: 1 },
+    }),
+  });
+  assert.equal(await balance(v), undefined);
+});
+test("status proves reference, timestamp, document type and exact field set without a second ingest", async () => {
+  const { v } = mock(),
+    body = payload();
+  const receipt = { reference: body.request_id, received_at: 12 };
+  const doc = body.documents[0];
+  const status = {
+    received: true,
+    request_id: receipt.reference,
+    received_at: 12,
+    documents: [
+      { doc_type: doc.doc_type, fields_present: Object.keys(doc.fields) },
+    ],
+  };
+  Object.assign(v.client, {
+    executeAndDecode: async (args: {
+      function_name: string;
+      input: unknown;
+    }) => {
+      assert.equal(args.function_name, "status");
+      assert.deepEqual(args.input, { request_id: receipt.reference });
+      return status;
+    },
+  });
+  assert.equal(await verifyReceipt(v, body, receipt), true);
+  status.received_at++;
+  assert.equal(await verifyReceipt(v, body, receipt), false);
+  status.received_at--;
+  status.documents[0].fields_present = ["unexpected"];
+  assert.equal(await verifyReceipt(v, body, receipt), false);
+  status.documents[0].fields_present = Object.keys(doc.fields);
+  status.request_id = "other";
+  assert.equal(await verifyReceipt(v, body, receipt), false);
+});

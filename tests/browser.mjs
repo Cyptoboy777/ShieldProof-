@@ -14,7 +14,7 @@ const browser = await chromium.launch(
 const page = await browser.newPage({ viewport: { width: 1366, height: 940 } });
 const trace = [],
   errors = [];
-page.setDefaultTimeout(15000);
+page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS || 15000));
 page.on("request", (r) => trace.push(r.url() + " " + (r.postData() || "")));
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => {
@@ -332,7 +332,14 @@ try {
   );
 } catch (e) {
   console.log(errors);
-  console.log((await page.locator("body").innerText()).slice(-700));
+  console.log(
+    (
+      await page
+        .locator("body")
+        .innerText({ timeout: 2000 })
+        .catch(() => "")
+    ).slice(-700),
+  );
   throw e;
 } finally {
   await browser.close();

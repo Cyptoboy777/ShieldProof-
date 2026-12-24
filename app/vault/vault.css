@@ -433,3 +433,39 @@
     animation: none;
   }
 }
+.vault.v-inline {
+  max-width: none;
+  padding: 24px 0 0;
+}
+.v-inline .v-kicker {
+  margin-bottom: 10px;
+}
+.v-credit {
+  margin: 16px 0;
+  border-radius: 14px;
+  padding: 16px;
+  background: #101d25;
+  border: 1px solid #275049;
+  overflow-wrap: anywhere;
+}
+.v-credit > span {
+  color: #b7b2c9;
+  font: 12px var(--mono);
+}
+.v-credit > strong {
+  display: block;
+  font: 600 24px var(--mono);
+  color: var(--mint);
+  margin: 7px 0;
+}
+.v-credit dd {
+  font: 13px var(--mono);
+  min-width: 0;
+}
+.v-credit dl {
+  margin-bottom: 12px;
+}
+.v-send > a.link {
+  display: inline-flex;
+  margin-top: 12px;
+}

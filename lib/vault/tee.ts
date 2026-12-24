@@ -145,9 +145,15 @@ export async function setup(v: Vault, consent: boolean) {
   await tenant.maps.entrySet("config", "contract_id", String(id));
   if ((await inspect(v)) !== "ready") throw Error("Setup unconfirmed");
 }
-export async function seal(v: Vault, body: Submission) {
+export async function seal(
+  v: Vault,
+  body: Submission,
+  beforeWrite?: () => Promise<void>,
+) {
   verifyAccount(v);
   if ((await inspect(v)) !== "ready") throw Error("Vault unavailable");
+  verifyAccount(v);
+  await beforeWrite?.();
   verifyAccount(v);
   const receipt = await v.client.executeAndDecode<{
     reference: string;

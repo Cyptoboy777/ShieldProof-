@@ -173,3 +173,50 @@ test("unfiltered fallback recovers only confirmed fees for the exact tenant map"
   ]);
   assert.equal(result.reason, undefined);
 });
+
+test("empty default windows recover the settled page and deduplicate charges", async () => {
+  const calls: number[] = [];
+  const charge = {
+    seq_no: 42,
+    kind: "charge",
+    amount: 220,
+    direction: "out",
+    reason: { kind: "kv_bytes", map: "tenant.spresume" },
+  };
+  const result = await inspectLedger(
+    {
+      tenant: { canonicalName: (t: string) => "tenant." + t },
+      client: {
+        getUsage: async ({ after_seq }: { after_seq?: number }) => {
+          calls.push(after_seq ?? -1);
+          return {
+            balance: { last_settled_seq_no: 42 },
+            entries: after_seq === 42 ? [charge, charge] : [],
+            next_cursor: after_seq,
+          };
+        },
+      },
+    } as unknown as Parameters<typeof inspectLedger>[0],
+    5,
+  );
+  assert.deepEqual(calls, [-1, -1, 42]);
+  assert.deepEqual(result.rows, [
+    { seq: 42, skill: "resume-shield", amount: 220 },
+  ]);
+});
+test("a balance without ledger entries is never a confirmed fee", async () => {
+  const result = await inspectLedger(
+    {
+      tenant: { canonicalName: (t: string) => t },
+      client: {
+        getUsage: async () => ({
+          balance: { available: 100, last_settled_seq_no: 123 },
+          entries: [],
+        }),
+      },
+    } as unknown as Parameters<typeof inspectLedger>[0],
+    5,
+  );
+  assert.equal(result.reason, "no_activity");
+  assert.deepEqual(result.rows, []);
+});

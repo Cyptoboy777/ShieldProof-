@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ChartNoAxesColumn, ScanLine } from "lucide-react";
 import { Mark } from "./logo";
 export function Header({
@@ -11,24 +10,24 @@ export function Header({
   return (
     <header>
       <div className="frame flex items-center justify-between">
-        <Link className="brand flex items-center gap-2" href="/">
+        <a className="brand flex items-center gap-2" href="/">
           <Mark />
           <span>
             Shield<span>Proof</span>
           </span>
-        </Link>
+        </a>
         <nav className="flex gap-6">
-          <Link
+          <a
             aria-current={analytics ? undefined : "page"}
             href={analytics ? "/#workspace" : "#workspace"}
           >
             <ScanLine />
             Scanner
-          </Link>
-          <Link aria-current={analytics ? "page" : undefined} href="/analytics">
+          </a>
+          <a aria-current={analytics ? "page" : undefined} href="/analytics">
             <ChartNoAxesColumn />
             Analytics
-          </Link>
+          </a>
         </nav>
         {children}
       </div>

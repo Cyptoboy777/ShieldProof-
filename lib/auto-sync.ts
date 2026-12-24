@@ -13,9 +13,8 @@ export const createSlot = `create table if not exists sp_sync (
 )`;
 export const claimSlot = `insert into sp_sync as s (singleton, next_run)
   values (true, now() + interval '5 minutes')
-  on conflict (singleton) do update set next_run = excluded.next_run, result = null
+  on conflict (singleton) do update set next_run = excluded.next_run
   where s.next_run <= now()
-    or (s.result->>'reason' = 'no_activity' and not (s.result ? 'receiptCheck'))
   returning singleton`;
 
 async function claim() {

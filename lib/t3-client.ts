@@ -147,25 +147,43 @@ export async function inspectLedger({ client, tenant }: Connection, pages = 1) {
   const names = new Map(
     ids.map((id) => [tenant.canonicalName(mapTail(id)), id]),
   );
-  let afterSeq: number | undefined;
-  const entries: UsageEntry[] = [];
-  for (let page = 0; page < pages; page++) {
-    const result = await client.getUsage({
-      kinds: ["charge"],
-      limit: 200,
-      after_seq: afterSeq,
-    });
-    entries.push(...result.entries);
-    if (result.next_cursor == null) break;
-    afterSeq = result.next_cursor;
+  const contract = tenant.canonicalName(tail);
+  // The default window can be empty even when the balance has a settlement
+  // cursor. Probe that inclusive boundary once, then follow only older pages.
+  // Never manufacture an entry from a balance or a receipt.
+  const seen = new Map<number, UsageEntry>();
+  let settled = 0;
+  async function pageThrough(filtered: boolean, start?: number) {
+    let cursor = start;
+    for (let i = 0; i < pages; i++) {
+      const result = await client.getUsage({
+        limit: 200,
+        ...(filtered ? { kinds: ["charge" as const] } : {}),
+        ...(cursor === undefined ? {} : { after_seq: cursor }),
+      });
+      const seq = result.balance?.last_settled_seq_no;
+      if (Number.isSafeInteger(seq) && seq > settled) settled = seq;
+      for (const entry of result.entries) {
+        if (!seen.has(entry.seq_no)) seen.set(entry.seq_no, entry);
+      }
+      const next = result.next_cursor;
+      if (
+        next == null ||
+        !Number.isSafeInteger(next) ||
+        next < 0 ||
+        (cursor !== undefined && next >= cursor)
+      )
+        break;
+      cursor = next;
+    }
   }
-  // Cross-check the unfiltered usage feed if the filtered endpoint
-  // returned nothing. Apply exactly the same attribution rules locally.
-  if (!entries.length) {
-    const recent = await client.getUsage({ limit: 200 });
-    entries.push(...recent.entries);
+  await pageThrough(true);
+  if (!matchCharges([...seen.values()], names, contract).length) {
+    await pageThrough(false);
+    if (!seen.size && settled > 0) await pageThrough(false, settled);
   }
-  const rows = matchCharges(entries, names, tenant.canonicalName(tail));
+  const entries = [...seen.values()];
+  const rows = matchCharges(entries, names, contract);
   return {
     rows,
     reason: rows.length ? undefined : explainEmpty(entries, names),

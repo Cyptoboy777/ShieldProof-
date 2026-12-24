@@ -1,4 +1,13 @@
 "use client";
+import {
+  balance,
+  units,
+  recordVault,
+  verifyReceipt,
+  type Balance,
+  type Receipt,
+} from "@/lib/vault/credits";
+import { difference } from "@/lib/meter";
 import { WalletNotice } from "../wallet-notice";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -27,18 +36,35 @@ import {
 type Stage =
   "review" | "email" | "otp" | "missing" | "ready" | "done" | "stopped";
 type Props = {
+  lock?: (value: boolean) => void;
   type: DocumentType;
   rows: Field[];
   sample: boolean;
   back: () => void;
   reset: () => void;
 };
-export default function SealPanel({ type, rows, sample, back, reset }: Props) {
+export default function SealPanel({
+  lock,
+  type,
+  rows,
+  sample,
+  back,
+  reset,
+}: Props) {
   const [stage, setStage] = useState<Stage>("review");
   const [permission, permit] = useState(false),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
   const [reference, setReference] = useState("");
+  const [available, setAvailable] = useState<Balance>();
+  const [measure, setMeasure] = useState<{
+    before?: Balance;
+    after?: Balance;
+  }>();
+  const [received, setReceived] = useState<Receipt>();
+  const [checking, setChecking] = useState(false);
+  const refreshing = useRef(false);
+  const delta = difference(measure?.before, measure?.after);
   const login = useRef<Login | null>(null),
     account = useRef<Account | null>(null);
   const otp = useRef<{
@@ -58,12 +84,26 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
       account.current = null;
     };
   }, []);
+  useEffect(() => {
+    if (!busy || (stage !== "ready" && stage !== "missing")) return;
+    lock?.(true);
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      lock?.(false);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [busy, stage, lock]);
   async function run(
     message: string,
     failure: string,
     action: () => Promise<Stage>,
   ) {
-    if (pending.current || closed.current || sample) return;
+    if (pending.current || refreshing.current || closed.current || sample)
+      return;
     pending.current = true;
     permit(false);
     setBusy(message);
@@ -83,6 +123,17 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
     } finally {
       if (!closed.current) setBusy("");
       pending.current = false;
+    }
+  }
+  async function refresh() {
+    if (pending.current || refreshing.current || !account.current) return;
+    refreshing.current = true;
+    setChecking(true);
+    try {
+      setAvailable(await balance(account.current));
+    } finally {
+      refreshing.current = false;
+      setChecking(false);
     }
   }
   function handshake() {
@@ -121,7 +172,9 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
         if (closed.current) throw Error();
         login.current = null;
         account.current = v;
-        return inspect(v);
+        const state = await inspect(v);
+        setAvailable(await balance(v));
+        return state;
       },
     );
   }
@@ -132,6 +185,7 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
       "Setup unconfirmed. Check your T3 account before trying again. Setup may have used credits. No document fields were sent.",
       async () => {
         await setup(account.current!, permission);
+        setAvailable(await balance(account.current!));
         return "ready";
       },
     );
@@ -141,13 +195,40 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
     const body = submission(rows, type, permission, sample);
     void run(
       "Sealing selected fields…",
-      "Receipt unconfirmed. Check this reference in your T3 vault before retrying. A charge may have occurred.",
+      "Storage not verified. If a reference appears below, check it in T3 before retrying. A charge may have occurred.",
       async () => {
-        setReference(body.request_id);
-        const receipt = await seal(account.current!, body);
-        setReference(receipt.reference);
-        account.current = null;
-        return "done";
+        const v = account.current!;
+        let before: Balance | undefined, after: Balance | undefined;
+        let readAfter = false,
+          attempted = false,
+          verified = false;
+        try {
+          const receipt = await seal(v, body, async () => {
+            before = await balance(v);
+            if (closed.current) throw Error("Closed");
+            setReference(body.request_id);
+            setMeasure({ before });
+            attempted = true;
+          });
+          setReceived(receipt);
+          readAfter = true;
+          after = await balance(v);
+          setMeasure({ before, after });
+          setBusy("Verifying the stored record…");
+          verified = await verifyReceipt(v, body, receipt);
+          if (!verified) throw Error("Receipt mismatch");
+          return "done";
+        } finally {
+          if (attempted) {
+            if (!readAfter && !closed.current) {
+              // A lost response can still be billed. Never retry ingest.
+              after = await balance(v);
+              setMeasure({ before, after });
+            }
+            recordVault(verified, before, after);
+          }
+          account.current = null;
+        }
       },
     );
   }
@@ -160,7 +241,7 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
         <h2>
           <span>03</span> {stage === "done" ? "Vault receipt" : "Seal to T3"}
         </h2>
-        {canExit && stage !== "done" && (
+        {canExit && !reference && stage !== "done" && (
           <button className="link" onClick={back}>
             <ArrowLeft />
             Review
@@ -177,6 +258,10 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
               {documents[type]} · T3 testnet
             </p>
           </div>
+          <p>
+            Verified by T3 status · Reference, time, document type and field
+            names match.
+          </p>
           <p>Save this reference to check the receipt from your T3 account.</p>
         </>
       ) : (
@@ -271,6 +356,25 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
             <>
               <p>Personal testnet vault</p>
               <code>{account.current.name}</code>
+              {!reference && (
+                <div className="v-credit">
+                  <span>Available test credits</span>
+                  <strong aria-live="polite">
+                    {checking
+                      ? "Checking…"
+                      : available
+                        ? units(available.available)
+                        : "Unavailable"}
+                  </strong>
+                  <button
+                    className="link"
+                    disabled={!!busy || checking}
+                    onClick={refresh}
+                  >
+                    Refresh balance
+                  </button>
+                </div>
+              )}
               {stage === "missing" ? (
                 <div key="setup">
                   <label className="v-consent">
@@ -285,7 +389,7 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
                     credits. No document is sent during setup.
                   </label>
                   <button
-                    disabled={!permission || !!busy}
+                    disabled={!permission || !!busy || checking}
                     className="primary"
                     onClick={create}
                   >
@@ -302,11 +406,11 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
                       onChange={(e) => permit(e.target.checked)}
                     />
                     I reviewed these fields and consent to storing them in this
-                    vault. The account owner can read them. This action may use
-                    T3 test credits.
+                    vault. The account owner can read them. Storage and the
+                    status check may use T3 test credits.
                   </label>
                   <button
-                    disabled={!permission || !!busy}
+                    disabled={!permission || !!busy || checking}
                     className="primary"
                     onClick={send}
                   >
@@ -321,7 +425,56 @@ export default function SealPanel({ type, rows, sample, back, reset }: Props) {
       )}
       {busy && <p role="status">{busy}</p>}
       {error && <p role="alert">{error}</p>}
+      {measure && (
+        <div className="v-credit">
+          <span>Seal · test credits</span>
+          <dl>
+            <div>
+              <dt>Before</dt>
+              <dd>
+                {measure.before
+                  ? units(measure.before.available)
+                  : "Unavailable"}
+              </dd>
+            </div>
+            <div>
+              <dt>After</dt>
+              <dd>
+                {measure.after
+                  ? units(measure.after.available)
+                  : busy && !received
+                    ? "Checking…"
+                    : "Unavailable"}
+              </dd>
+            </div>
+            <div>
+              <dt>Measured debit</dt>
+              <dd>
+                {delta.state === "measured"
+                  ? units(delta.amount)
+                  : delta.state === "unchanged"
+                    ? "No change observed"
+                    : "Unconfirmed"}
+              </dd>
+            </div>
+          </dl>
+          <p>
+            Balance change during ingest only. Setup and the later status check
+            are separate. Concurrent activity can affect this estimate.
+          </p>
+        </div>
+      )}
+      {received && (
+        <p>
+          Receipt time · {new Date(received.received_at * 1000).toUTCString()}
+        </p>
+      )}
       {reference && <code>{reference}</code>}
+      {reference && !busy && (
+        <a className="link" href="/analytics#vault">
+          View this tab’s Vault analytics
+        </a>
+      )}
       {canExit && (stage === "done" || stage === "stopped") && (
         <button className="small" onClick={reset}>
           Clear &amp; finish
