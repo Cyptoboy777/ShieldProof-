@@ -6,7 +6,7 @@ A local document firewall for the [Terminal 3 Build+Scale Agent Micro Grant](htt
 
 [Resume Shield](https://shieldproof-five.vercel.app/?skill=resume-shield) · [Contract Guard](https://shieldproof-five.vercel.app/?skill=contract-guard) · [Dev Secret Blocker](https://shieldproof-five.vercel.app/?skill=dev-secret-blocker)
 
-Choose **Run audit** to see the findings without signing in. Samples are excluded from public metrics. For a receipt on your own text, choose **Connect T3**, then **Run T3 audit**. Testnet credits may apply. Review the masked text before sharing it.
+Choose **Audit sample** from the home page or **Run audit** in the scanner to see findings without signing in. Samples are excluded from public metrics. For a receipt on your own text, choose **Connect T3**, then **Run T3 audit**. Testnet credits may apply. Review the masked text before sharing it.
 
 ## Start locally
 
@@ -17,13 +17,13 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). No credentials are needed for local mode. Select a skill to switch samples. Choose **New document** to replace the sample. **Blurred** reveals the input. **Run audit** checks the current text. **Share score** opens a draft tagged @terminal3io with only the pre-mask score, skill link and generic copy.
+Open [localhost:3000](http://localhost:3000). No credentials are needed for local mode. Select a skill to switch samples. Choose **New document** to replace the sample. **Blurred** reveals the input. Select unmasked words in the visible original and choose **Mask selection** to hide exact matches locally. Review the output before copying or downloading the masked TXT file. Manual masks do not affect the automatic score or receipt counts. **Run audit** checks the current text. **Share score** opens a draft tagged @terminal3io with only the pre-mask score, skill link and generic copy.
 
 ## Motion and interaction
 
 The scanner uses a procedural WebGL shield in `app/shield-model.ts` with three beveled shells and a raised check. `app/shield-scene.tsx` drives the viewpoint and separation from scroll position and pointer input. Rendering stops when idle or off screen. An animated CSS crest takes over when WebGL is unavailable or its context is lost. The pause button and reduced-motion setting disable viewpoint changes. Before / After uses fields from the selected built-in sample only. The editor, audit flow and Terminal 3 integration work independently of this preview. The asset-free scene was inspired by the depth and interactivity of [MotionSites Bastion](https://motionsites.ai/design/sentinel-ai-hero) and [VeilGuard](https://www.motionsites.ai/design/veilguard-cta).
 
-The detection chips highlight the corresponding placeholders in the masked document. The analytics display can switch between counts and percentages. The skill filter applies only to the recent audit list and leaves receipt and credit totals unchanged.
+The detection chips highlight the corresponding placeholders in the masked document. Public analytics highlights audit spending separately from setup and validation. **Export JSON** downloads aggregate usage, sources and timestamps without individual audit rows or identifiers. The analytics display can switch between counts and percentages. The skill filter applies only to the recent audit list and leaves receipt and credit totals unchanged.
 
 ## Architecture
 

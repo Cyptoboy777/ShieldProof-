@@ -42,9 +42,7 @@ export async function extract(f: File) {
 }
 type Model = {
   availability: () => Promise<string>;
-  create: (opts: {
-    signal: AbortSignal;
-  }) => Promise<{
+  create: (opts: { signal: AbortSignal }) => Promise<{
     prompt: (prompt: string, opts: { signal: AbortSignal }) => Promise<string>;
     destroy: () => void;
   }>;
@@ -103,5 +101,24 @@ export async function copy(value: string) {
     return true;
   } catch {
     return false;
+  }
+}
+
+// The caller supplies a fixed filename, never the original document name.
+export function saveLocal(
+  filename: string,
+  content: string,
+  type = "text/plain",
+) {
+  const url = URL.createObjectURL(
+    new Blob([content], { type: type + ";charset=utf-8" }),
+  );
+  const a = document.createElement("a");
+  a.download = filename;
+  a.href = url;
+  try {
+    a.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 }

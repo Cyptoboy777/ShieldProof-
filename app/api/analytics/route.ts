@@ -21,7 +21,10 @@ export async function GET() {
     }
     return reply(
       data.meter === "ready"
-        ? await measuredStats(data).catch(() => data)
+        ? await measuredStats(data).catch(() => ({
+            ...data,
+            measurementUnavailable: true,
+          }))
         : data,
     );
   } catch {

@@ -910,3 +910,78 @@ h2,
 .brand:hover .b3 {
   transform: translateX(4px);
 }
+
+.review-controls,
+.meter-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.review-controls button {
+  min-width: 36px;
+  min-height: 36px;
+  justify-content: center;
+}
+.meter-notice {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: #c6c2d7;
+  line-height: 1.5;
+}
+.meter-notice svg {
+  width: 15px;
+  flex: none;
+  color: var(--mint);
+}
+.audit-result {
+  scroll-margin-top: 112px;
+}
+.document .manual {
+  color: #e4daff;
+  border-color: #7157be;
+  background: #30234f;
+}
+.bar.foot button {
+  min-height: 34px;
+  color: var(--mint);
+  font-size: 12px;
+}
+.bar.foot {
+  gap: 5px;
+}
+@media (max-width: 380px) {
+  .bar.foot {
+    font-size: 10px;
+    padding: 0 9px;
+  }
+  .review-controls {
+    gap: 3px;
+  }
+}
+
+.dashboard .credit-context {
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.dashboard .credit-context time {
+  display: inline-block;
+  margin-left: 0.25em;
+  color: #c8bdea;
+}
+.dashboard .hero {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.export-usage {
+  min-height: 40px;
+}
+@media (max-width: 450px) {
+  .dashboard .hero h1 {
+    font-size: 31px;
+  }
+  .export-usage {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+}

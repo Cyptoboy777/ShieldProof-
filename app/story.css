@@ -41,7 +41,7 @@
 .story li {
   padding: 12px 0 12px 18px;
   border-left: 3px solid #2f2960;
-  opacity: 0.35;
+  opacity: 0.68;
   transition:
     opacity 0.5s,
     border-color 0.5s;
@@ -76,13 +76,20 @@
   transform: scaleX(var(--p, 0));
 }
 @media (max-width: 850px) {
+  .story-stage {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding-top: 108px;
+  }
   .story-stage canvas {
+    position: static;
     width: 100%;
-    top: 112px;
-    height: calc(48% - 112px);
+    height: 100%;
+    min-height: 0;
   }
   .story-copy {
-    justify-content: flex-end;
+    height: auto;
     padding-bottom: 20px;
   }
   .story ol,
@@ -105,15 +112,48 @@
     line-height: 1.4;
   }
 }
-@media (prefers-reduced-motion: reduce) {
+@media (min-width: 851px) and (max-height: 759px) {
+  .story-copy {
+    padding-top: 76px;
+  }
+  .story h2 {
+    font-size: 32px;
+    margin-bottom: 12px;
+  }
+  .story li {
+    padding-block: 6px;
+  }
+  .story li b {
+    font-size: 20px;
+  }
+}
+/* Use normal document flow when the sticky stage cannot fit under the nav. */
+@media (max-height: 535px),
+  (min-width: 851px) and (max-height: 575px),
+  (prefers-reduced-motion: reduce) {
   .story {
     height: auto;
   }
   .story-stage {
     position: relative;
-    height: 640px;
+    height: auto;
+    padding: 36px 0;
+  }
+  .story-stage canvas,
+  .story-progress {
+    display: none;
+  }
+  .story-copy {
+    height: auto;
+    padding-bottom: 0;
+  }
+  .story ol {
+    max-width: 64ch;
   }
   .story li {
     opacity: 1;
+  }
+  .story[data-stage] ol li:nth-child(n) {
+    border-color: #7c5cff;
   }
 }

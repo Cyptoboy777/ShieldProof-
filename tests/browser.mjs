@@ -1,5 +1,6 @@
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:3281";
 const options = process.env.CHROME_MODULE
@@ -87,6 +88,9 @@ try {
     /maya@example.com/,
   );
   assert.match(await page.locator(".demo-rows").innerText(), /EMAIL/);
+  await click("Audit sample");
+  await page.getByText(/Sample only/).waitFor();
+  assert.ok(!trace.some((line) => line.includes("/api/plugin/redact ")));
   await page.getByRole("link", { name: "Open scanner" }).click();
   assert.equal(new URL(page.url()).hash, "#workspace");
   assert.match(
@@ -155,6 +159,28 @@ try {
     await page.locator(".document").innerText(),
     /private-marker/,
   );
+  await click("Reveal original");
+  const original = page.getByLabel("Original document");
+  await original.fill(
+    "Orchid+ for Orchid+\nEmail: " + email + "\nSalary: $80,000",
+  );
+  await original.press("Control+Home");
+  for (let k = 0; k < 7; k++) await original.press("Shift+ArrowRight");
+  await click("Mask selection");
+  assert.match(
+    await page.locator(".document").innerText(),
+    /\[HIDDEN\] for \[HIDDEN\]/,
+  );
+  const downloaded = page.waitForEvent("download");
+  await click("Download masked text");
+  const file = await downloaded;
+  assert.equal(file.suggestedFilename(), "shieldproof-masked.txt");
+  assert.equal(
+    await readFile(await file.path(), "utf8"),
+    await page.locator(".document").textContent(),
+  );
+  await click("Undo last manual mask");
+  assert.match(await page.locator(".document").innerText(), /Orchid/);
   await click("Run audit");
   await page.getByText(/Recorded in this tab/).waitFor();
   assert.ok(
@@ -273,6 +299,33 @@ try {
   await click("After masking");
   await click("Run audit");
   await page.getByText(/Sample only/).waitFor();
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [667, 375],
+    [1366, 860],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const layout = await page.evaluate(() => {
+      const box = (selector) =>
+        document.querySelector(selector).getBoundingClientRect();
+      const canvas = box(".story-stage canvas"),
+        title = box(".story h2");
+      return {
+        wide: document.documentElement.scrollWidth > innerWidth,
+        overlap:
+          innerWidth <= 850 && canvas.height > 0 && canvas.bottom > title.top,
+      };
+    });
+    assert.deepEqual(layout, { wide: false, overlap: false });
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator(".story-stage canvas").waitFor({ state: "hidden" });
+  await page.locator(".lens").scrollIntoViewIfNeeded();
+  const still = await page.locator(".lens").getAttribute("style");
+  await page.waitForTimeout(350);
+  assert.equal(await page.locator(".lens").getAttribute("style"), still);
+  assert.ok(!trace.join("").includes("Orchid+"));
   assert.deepEqual(errors, []);
   console.log(
     "UI, mobile, samples, file extraction, tab history, share and network checks passed.",

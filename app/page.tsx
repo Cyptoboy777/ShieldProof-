@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Eye,
   EyeOff,
+  Download,
   Upload,
   Copy,
   ChevronDown,
@@ -20,22 +21,25 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { signIn } from "@/lib/wallet-browser";
-import { skills } from "@/lib/skills";
+import { isExample, skills } from "@/lib/skills";
 import { limit, shield, type Kind } from "@/lib/shield";
-import { audit, extract, copy, logLocal } from "@/lib/browser";
+import { review } from "@/lib/review";
+import { audit, extract, copy, logLocal, saveLocal } from "@/lib/browser";
 import { Header } from "./header";
 import { LiveDemo } from "./fx";
 import { Lens } from "./lens";
 import { Story } from "./story";
 import { ResumeGlyph, ContractGlyph, SecretGlyph } from "./glyphs";
 const icons = [ResumeGlyph, ContractGlyph, SecretGlyph];
-const examples = skills.map((s) => s.sample);
+
 export default function Home() {
   const [selected, select] = useState(0);
   const skill = skills[selected];
   const [text, setText] = useState(skill.sample);
-  const sample = examples.includes(text);
-  const [blur, setBlur] = useState(true);
+  const sample = useMemo(() => isExample(text), [text]);
+  const [blur, setBlur] = useState(false);
+  const [terms, setTerms] = useState<string[]>([]);
+  const [hasSelection, setHasSelection] = useState(false);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
   const [report, setReport] = useState<
@@ -61,6 +65,35 @@ export default function Home() {
   const output = useRef<HTMLDivElement>(null);
   const scan = useMemo(() => shield(text), [text]);
   const ready = !!text.trim();
+  const reviewed = useMemo(() => review(scan, terms), [scan, terms]);
+  function coverSelection() {
+    const el = input.current;
+    if (!el || busy) return;
+    const term = text.slice(el.selectionStart, el.selectionEnd).trim();
+    if (
+      !term ||
+      !reviewed.parts.some((p) => !p.kind && !p.manual && p.text.includes(term))
+    ) {
+      setNote("Select unmasked words in the original.");
+      return;
+    }
+    if (terms.length >= 20) {
+      setNote("Up to 20 manual selections per document.");
+      return;
+    }
+    setTerms([...terms, term]);
+    setHasSelection(false);
+    setNote("Hidden in the output. Manual edits stay on this device.");
+  }
+  function openResult() {
+    result.current?.scrollIntoView({
+      block: "center",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+    result.current?.focus({ preventScroll: true });
+  }
   useEffect(() => {
     setOrigin(location.origin);
     const id = new URLSearchParams(location.search).get("skill");
@@ -92,11 +125,14 @@ export default function Home() {
     );
     return () => clearTimeout(timer);
   }, [connected]);
-  function edit(value: string) {
+  function edit(value: string, replace = false) {
     if (value.length > limit) {
       setNote("Limit exceeded. Paste up to 100,000 characters.");
       return;
     }
+    if (sample || replace || !value.trim()) setTerms([]);
+    if (sample && value !== text && !replace) setBlur(true);
+    setHasSelection(false);
     setText(value);
     setHighlight(undefined);
     setReport(undefined);
@@ -111,7 +147,7 @@ export default function Home() {
     if (!file) return;
     setBusy("Reading locally…");
     try {
-      edit(await extract(file));
+      edit(await extract(file), true);
       document.getElementById("workspace")?.scrollIntoView();
       setBlur(true);
     } catch (e) {
@@ -153,7 +189,7 @@ export default function Home() {
   }
   async function verify() {
     if (/^(?:0x)?[a-f0-9]{64}$/i.test(secret.trim())) {
-      setError("Use a short-lived OAuth bearer. Private keys are rejected.");
+      setError("Use a short-lived OAuth bearer. Never paste a private key.");
       setSecret("");
       return;
     }
@@ -180,6 +216,12 @@ export default function Home() {
   }
   async function run() {
     if (!ready || busy || report) return;
+    if (metered && scan.total > 2000) {
+      setNote(
+        "T3 accepts up to 2,000 matches. Split the document or disconnect to run locally.",
+      );
+      return;
+    }
     setBusy("Auditing…");
     try {
       const feedback = await audit(skill, scan);
@@ -230,14 +272,9 @@ export default function Home() {
         }
       }
       setReport({ ...feedback, status });
-      requestAnimationFrame(() =>
-        result.current?.scrollIntoView({
-          block: "nearest",
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "instant"
-            : "smooth",
-        }),
-      );
+      requestAnimationFrame(openResult);
+    } catch {
+      setNote("Audit interrupted. Check Analytics before retrying a T3 audit.");
     } finally {
       setBusy("");
     }
@@ -312,14 +349,28 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                 <a className="primary" href="#workspace">
                   Open scanner <ArrowRight />
                 </a>
-                <button
-                  className="hero-upload"
-                  disabled={!!busy}
-                  onClick={() => upload.current?.click()}
-                >
-                  <Upload />
-                  Upload file
-                </button>
+                {sample ? (
+                  <button
+                    className="hero-upload"
+                    disabled={!!busy}
+                    onClick={() => (report ? openResult() : void run())}
+                  >
+                    <Sparkles />{" "}
+                    {report
+                      ? "View sample"
+                      : busy
+                        ? "Checking…"
+                        : "Audit sample"}
+                  </button>
+                ) : (
+                  <button
+                    className="hero-upload"
+                    disabled={!!busy}
+                    onClick={() => upload.current?.click()}
+                  >
+                    <Upload /> Upload file
+                  </button>
+                )}
               </div>
               <span className="hero-caption">
                 <span className="dot" /> No sign-in needed
@@ -387,7 +438,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                   if (i === selected) return;
                   select(i);
                   history.replaceState(null, "", "/?skill=" + s.id);
-                  if (sample) edit(s.sample);
+                  if (sample) edit(s.sample, true);
                   setReport(undefined);
                 }}
               >
@@ -440,8 +491,8 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                     !ready ||
                     confirm("Replace your current document with a sample?")
                   ) {
-                    edit(skill.sample);
-                    setBlur(true);
+                    edit(skill.sample, true);
+                    setBlur(false);
                   }
                 }}
               >
@@ -466,6 +517,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               </h2>
               <button
                 className="link"
+                aria-label={blur ? "Reveal original" : "Blur original"}
                 onClick={() => setBlur(!blur)}
                 aria-pressed={blur}
               >
@@ -487,6 +539,11 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               className={blur && ready ? "blurred" : ""}
               value={text}
               readOnly={!!busy}
+              onSelect={(e) =>
+                setHasSelection(
+                  e.currentTarget.selectionEnd > e.currentTarget.selectionStart,
+                )
+              }
               onChange={(e) => edit(e.target.value)}
               onPaste={(e) => {
                 if (sample && !busy) {
@@ -506,10 +563,21 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               placeholder="Paste your text here…"
             />
             <div className="bar foot">
-              <span>
-                <LockKeyhole />
-                On device
-              </span>
+              {hasSelection && !blur ? (
+                <button
+                  className="link"
+                  disabled={!!busy}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={coverSelection}
+                >
+                  <EyeOff /> Mask selection
+                </button>
+              ) : (
+                <span title="Your original stays on this device">
+                  <LockKeyhole />{" "}
+                  {ready && !blur ? "Select text to mask" : "On device"}
+                </span>
+              )}
               <span>{text.length.toLocaleString("en-US")} characters</span>
             </div>
           </section>
@@ -522,14 +590,29 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                 <ShieldCheck />
                 Masked output
               </h2>
-              <button
-                className="link"
-                disabled={!ready}
-                onClick={() => copyValue(scan.redacted, "Redacted text copied")}
-              >
-                <Copy />
-                Copy
-              </button>
+              <div className="review-controls">
+                <button
+                  className="link"
+                  aria-label="Download masked text"
+                  title="Download masked text"
+                  disabled={!ready}
+                  onClick={() =>
+                    saveLocal("shieldproof-masked.txt", reviewed.redacted)
+                  }
+                >
+                  <Download />
+                </button>
+                <button
+                  className="link"
+                  disabled={!ready}
+                  onClick={() =>
+                    copyValue(reviewed.redacted, "Redacted text copied")
+                  }
+                >
+                  <Copy />
+                  Copy
+                </button>
+              </div>
             </div>
             <div
               className="document"
@@ -539,8 +622,12 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
               data-highlight={highlight || ""}
             >
               {ready ? (
-                scan.parts.map((p, i) =>
-                  p.kind ? (
+                reviewed.parts.map((p, i) =>
+                  p.manual ? (
+                    <mark className="manual" key={i}>
+                      {p.text}
+                    </mark>
+                  ) : p.kind ? (
                     <mark
                       key={i}
                       title={p.kind}
@@ -560,9 +647,21 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             <div className="bar foot">
               <span>
                 <ScanLine />
-                {scan.total} {scan.total === 1 ? "item" : "items"} masked
+                {scan.total + reviewed.extra}{" "}
+                {scan.total + reviewed.extra === 1 ? "item" : "items"} masked
               </span>
-              <span>Review before sharing</span>
+              {terms.length ? (
+                <button
+                  className="link"
+                  onClick={() => setTerms((ts) => ts.slice(0, -1))}
+                  aria-label="Undo last manual mask"
+                >
+                  <RotateCcw />
+                  Undo mask
+                </button>
+              ) : (
+                <span>Review before sharing</span>
+              )}
             </div>
           </section>
         </div>
@@ -609,6 +708,13 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
             </div>
           </div>
         </div>
+        {metered && ready && !report && (
+          <p className="meter-notice">
+            <LockKeyhole />
+            T3 {config?.network} receives the skill, receipt ID and automatic
+            counts. Credits may apply.
+          </p>
+        )}
         <div className="actions panel">
           <div className="score">
             <svg viewBox="0 0 52 52" aria-hidden="true">
@@ -658,6 +764,8 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
           <section
             className="panel box audit-result mt-4"
             ref={result}
+            tabIndex={-1}
+            aria-label="Audit results"
             aria-live="polite"
           >
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -700,11 +808,15 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
                   Connect for a T3 receipt <ArrowUpRight />
                 </button>
               ) : null}
+              <a className="link" href="#workspace">
+                <ScanLine />
+                Review text
+              </a>
               <button
                 className="link"
                 onClick={() =>
                   copyValue(
-                    skillLink,
+                    skillLink + "#workspace",
                     "Sample link copied · No document included",
                   )
                 }
@@ -730,6 +842,7 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
         )}
       </main>
       <dialog
+        aria-label="Privacy session"
         onCancel={(e) => {
           if (waiting) e.preventDefault();
         }}

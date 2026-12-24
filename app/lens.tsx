@@ -2,7 +2,6 @@
 import { useEffect, useRef } from "react";
 import "./lens.css";
 
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /** Document under a redaction lens: raw text outside, redacted inside the lens. */
@@ -10,15 +9,16 @@ export function Lens() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current!;
-    if (still()) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let x = 0.45,
       y = 0.45,
       tx = x,
       ty = y,
       held = 0,
       raf = 0,
-      seen = true;
+      seen = false;
     const move = (e: PointerEvent) => {
+      if (reduced.matches) return;
       const r = el.getBoundingClientRect();
       tx = clamp((e.clientX - r.left) / r.width);
       ty = clamp((e.clientY - r.top) / r.height);
@@ -37,15 +37,20 @@ export function Lens() {
       el.style.setProperty("--rx", (0.5 - y) * 7 + "deg");
       if (seen) raf = requestAnimationFrame(frame);
     };
-    const io = new IntersectionObserver(([e]) => {
+    const sync = () => {
       cancelAnimationFrame(raf);
+      if (seen && !reduced.matches) raf = requestAnimationFrame(frame);
+    };
+    const io = new IntersectionObserver(([e]) => {
       seen = e.isIntersecting;
-      if (seen) raf = requestAnimationFrame(frame);
+      sync();
     });
+    reduced.addEventListener("change", sync);
     io.observe(el);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerdown", move);
     return () => {
+      reduced.removeEventListener("change", sync);
       io.disconnect();
       cancelAnimationFrame(raf);
       el.removeEventListener("pointermove", move);

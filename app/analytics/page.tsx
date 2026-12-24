@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import {
   Copy,
+  Download,
   Users,
   Coins,
   FileCheck2,
@@ -12,7 +13,8 @@ import {
 import { Header } from "../header";
 import { empty, type Stats } from "@/lib/protocol";
 import { skills } from "@/lib/skills";
-import { copy, tabStats, clearLocal } from "@/lib/browser";
+import { auditCredits, snapshot } from "@/lib/review";
+import { copy, tabStats, clearLocal, saveLocal } from "@/lib/browser";
 import type { Kind } from "@/lib/shield";
 const categories: [string, Kind[]][] = [
   ["Email", ["EMAIL"]],
@@ -29,11 +31,15 @@ export default function Analytics() {
   const [privateView, toggle] = useState(false);
   const [filter, setFilter] = useState("");
   const [percent, setPercent] = useState(false);
+  const [receivedAt, setReceivedAt] = useState("");
   const [failed, fail] = useState(false);
   const [copied, msg] = useState("Copy public link");
   useEffect(() => {
-    let closed = false;
+    let closed = false,
+      checking = false;
     async function refresh() {
+      if (closed || checking || document.hidden) return;
+      checking = true;
       setLocal(tabStats());
       try {
         const r = await fetch("/api/analytics", {
@@ -44,16 +50,21 @@ export default function Analytics() {
         const data: Stats = await r.json();
         if (!closed) {
           setLive(data);
+          setReceivedAt(new Date().toISOString());
           fail(false);
         }
       } catch {
         if (!closed) fail(true);
+      } finally {
+        checking = false;
       }
     }
+    document.addEventListener("visibilitychange", refresh);
     void refresh();
     const timer = setInterval(refresh, 15000);
     return () => {
       closed = true;
+      document.removeEventListener("visibilitychange", refresh);
       clearInterval(timer);
     };
   }, []);
@@ -64,6 +75,14 @@ export default function Analytics() {
     : data.recent;
   const loading = !privateView && !live;
   const unavailable = !privateView && (loading || data.network === "local");
+  const incomplete =
+    data.meter === "unavailable" || data.measurementUnavailable;
+  const canExport =
+    !privateView &&
+    !unavailable &&
+    !failed &&
+    !incomplete &&
+    Boolean(receivedAt);
   return (
     <>
       <Header analytics>
@@ -93,6 +112,27 @@ export default function Analytics() {
               Analytics<span>.</span>
             </h1>
           </div>
+          {!privateView && (
+            <button
+              className="small export-usage"
+              disabled={!canExport}
+              aria-label="Download public usage totals as JSON"
+              onClick={() => {
+                if (canExport)
+                  saveLocal(
+                    "shieldproof-usage.json",
+                    JSON.stringify(
+                      snapshot(data, location.origin, receivedAt),
+                      null,
+                      2,
+                    ),
+                    "application/json",
+                  );
+              }}
+            >
+              <Download /> Export JSON
+            </button>
+          )}
         </div>
         <div className="flex items-center justify-between gap-3 flex-wrap mb-5">
           <div className="flex gap-2">
@@ -128,6 +168,11 @@ export default function Analytics() {
             Credit sync delayed. Showing saved totals.
           </p>
         )}
+        {!privateView && incomplete && (
+          <p className="ledger-note" role="status">
+            Some credit records are unavailable. Showing partial totals.
+          </p>
+        )}
         <div className="metrics">
           {[Users, Coins, FileCheck2, ShieldCheck].map((Icon, i) => (
             <section key={i} className="panel box">
@@ -136,27 +181,31 @@ export default function Analytics() {
                 {
                   [
                     "Unique DIDs",
-                    "T3 credits tracked",
-                    "Audit receipts",
+                    privateView ? "T3 credits" : "T3 audit credits",
+                    privateView ? "Local audits" : "Audit receipts",
                     "Items masked",
                   ][i]
                 }
               </h2>
               <strong>
-                {unavailable
+                {unavailable || (privateView && i === 0)
                   ? "—"
-                  : fmt([data.unique, data.credits, data.docs, total][i])}
+                  : fmt([data.unique, auditCredits(data), data.docs, total][i])}
               </strong>
             </section>
           ))}
         </div>
-        {!privateView && data.meter === "ready" && (
+        {!privateView && !unavailable && (
           <section
             className="meter-detail panel"
             aria-label="T3 credit breakdown"
           >
             <div>
-              <b>T3 scoring contract verified</b>
+              <b>
+                {data.meter === "ready"
+                  ? "T3 scoring contract verified"
+                  : "T3 credit sources"}
+              </b>
               <p>
                 {data.measuredCredits
                   ? fmt(data.measuredCredits) + " measured from balance changes"
@@ -165,15 +214,8 @@ export default function Analytics() {
             </div>
             <dl>
               <div>
-                <dt>Audit credits</dt>
-                <dd>
-                  {fmt(
-                    skills.reduce(
-                      (sum, s) => sum + (data.charges[s.id] ?? 0),
-                      0,
-                    ),
-                  )}
-                </dd>
+                <dt>Total tracked</dt>
+                <dd>{fmt(data.credits)}</dd>
               </div>
               <div>
                 <dt>Test credits</dt>
@@ -186,6 +228,17 @@ export default function Analytics() {
                 </div>
               ) : null}
             </dl>
+            <p className="credit-context">
+              Audit credits exclude setup and tests. Billed attempts can include
+              unconfirmed receipts.
+              {data.ledgerSync?.at && (
+                <time dateTime={data.ledgerSync.at}>
+                  {" "}
+                  Ledger check{" "}
+                  {data.ledgerSync.at.slice(0, 16).replace("T", " ")} UTC
+                </time>
+              )}
+            </p>
           </section>
         )}
         <div className="split">
@@ -328,7 +381,7 @@ export default function Analytics() {
         <p className="legend">
           {privateView
             ? "Tab history excludes samples. Local checks use no T3 credits."
-            : "One receipt per audit. DIDs identify callers. Mask counts come from the scanner."}
+            : "Public totals exclude built-in samples. DIDs identify callers. The scanner reports mask counts."}
         </p>
       </main>
     </>

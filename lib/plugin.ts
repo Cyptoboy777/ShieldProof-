@@ -1,5 +1,5 @@
 import { shield, limit } from "./shield";
-import { skills } from "./skills/index";
+import { skills, isExample } from "./skills/index";
 export { shield, skills };
 export async function redact(
   text: string,
@@ -30,7 +30,8 @@ export async function redact(
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
-    if (bearer) headers.Authorization = "Bearer " + bearer;
+    if (bearer && !isExample(text) && text.trim())
+      headers.Authorization = "Bearer " + bearer;
     else headers["X-Shield-Mode"] = "preview";
     const r = await fetch(url, {
       method: "POST",

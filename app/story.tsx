@@ -2,7 +2,6 @@
 import { useEffect, useRef } from "react";
 import "./story.css";
 
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /** Scroll-scrubbed canvas: loose words -> page -> detected -> redacted -> shield. */
@@ -13,7 +12,6 @@ export function Story() {
     const el = wrap.current!,
       cv = canvas.current!,
       g = cv.getContext("2d")!;
-    const reduced = still();
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     // Words laid out as rows on a page, in a -1..1 space.
@@ -140,23 +138,32 @@ export function Story() {
       const r = el.getBoundingClientRect();
       return clamp(-r.top / Math.max(1, r.height - innerHeight));
     };
+    const schedule = () => {
+      if (seen && !raf) raf = requestAnimationFrame(frame);
+    };
     const frame = () => {
-      const t = reduced ? 0.66 : target();
-      now = now < 0 ? t : now + (t - now) * 0.12;
+      raf = 0;
+      if (!seen || !cv.clientHeight) return;
+      const t = target();
+      now = now < 0 || Math.abs(t - now) < 0.001 ? t : now + (t - now) * 0.12;
       draw(now);
       el.dataset.stage = String(
         now < 0.3 ? 0 : now < 0.5 ? 1 : now < 0.74 ? 2 : 3,
       );
       el.style.setProperty("--p", String(now));
-      if (seen) raf = requestAnimationFrame(frame);
+      if (now !== t) schedule();
     };
-    const io = new IntersectionObserver(([e]) => {
-      cancelAnimationFrame(raf);
-      seen = e.isIntersecting;
-      if (seen) raf = requestAnimationFrame(frame);
+    const io = new IntersectionObserver(([entry]) => {
+      seen = entry.isIntersecting;
+      if (seen) schedule();
     });
+    const size = new ResizeObserver(schedule);
+    size.observe(cv);
     io.observe(el);
+    window.addEventListener("scroll", schedule, { passive: true });
     return () => {
+      window.removeEventListener("scroll", schedule);
+      size.disconnect();
       io.disconnect();
       cancelAnimationFrame(raf);
     };

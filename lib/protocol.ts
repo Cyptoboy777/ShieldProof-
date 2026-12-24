@@ -17,6 +17,7 @@ export type Stats = {
   meter?: string;
   ledgerCredits?: number;
   measuredCredits?: number;
+  measurementUnavailable?: boolean;
   validation?: string;
   ledgerSync?: {
     receiptCheck?: "verified" | "missing" | "unavailable";
