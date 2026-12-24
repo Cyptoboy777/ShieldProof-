@@ -348,10 +348,23 @@ node shieldproof.mjs ${skill.id} "${origin}" < document.txt`;
     ctx.fillStyle = "#37374c";
     ctx.fillRect(68, 510, 1064, 2);
     label("Review the masked text before sharing.", 68, 573, 28, "#c2c2da");
-    const link = document.createElement("a");
-    link.download = "shieldproof-result.png";
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    canvas.toBlob((png) => {
+      if (!png) {
+        window.alert("Could not create the card. Try again.");
+        return;
+      }
+      const url = URL.createObjectURL(png);
+      const link = document.createElement("a");
+      link.download = "shieldproof-result.png";
+      link.href = url;
+      document.body.appendChild(link);
+      try {
+        link.click();
+      } finally {
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+    }, "image/png");
   }
 
   const share =
